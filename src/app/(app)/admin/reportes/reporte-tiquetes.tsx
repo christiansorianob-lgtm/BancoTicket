@@ -6,13 +6,32 @@ import { urlsFotos } from "@/lib/fotos";
 import { fechaHora } from "@/lib/fechas";
 import { formatoPesos, formatoToneladas } from "@/lib/numeros";
 import { Vacio } from "@/components/ui";
-import { filtrosDesde, paginaInforme, totalesInforme } from "@/lib/informes/consulta";
+import { filtrosDesde, ordenDesde, paginaInforme, totalesInforme, type ColumnaOrden, type Orden } from "@/lib/informes/consulta";
 import { Paginacion } from "@/components/paginacion";
 import { leerParametros, paginaDesde } from "@/lib/paginacion";
 import { EditarFila } from "./editar-fila";
 import { EliminarFila } from "./eliminar-fila";
 import { EnviarFoto } from "@/components/enviar-tiquete";
 import { SelectorReporte } from "./selector";
+
+/**
+ * Encabezado que ordena la tabla (decisión del usuario 2026-11-29): primer toque ascendente (▲), el
+ * siguiente descendente (▼). Conserva los filtros y vuelve a la página 1.
+ */
+function Encabezado({ col, texto, derecha = false, orden, base, filtros, por }: {
+  col: ColumnaOrden; texto: string; derecha?: boolean; orden: Orden; base: string; filtros: [string, string][]; por: number;
+}) {
+  const activo = orden?.col === col;
+  const asc = activo ? !orden.asc : true;
+  const q = new URLSearchParams([...filtros, ["orden", col], ["dir", asc ? "asc" : "desc"], ...(por !== 10 ? [["por", String(por)] as [string, string]] : [])]);
+  return (
+    <th className={`p-3 ${derecha ? "text-right" : ""}`} aria-sort={activo ? (orden.asc ? "ascending" : "descending") : undefined}>
+      <Link href={`${base}?${q}`} className={`inline-flex items-center gap-1 hover:underline ${activo ? "text-amber-300" : ""}`} title={`Ordenar por ${texto.toLowerCase()}`}>
+        {texto}<span aria-hidden className={activo ? "" : "opacity-50"}>{activo ? (orden.asc ? "▲" : "▼") : "↕"}</span>
+      </Link>
+    </th>
+  );
+}
 
 /**
  * Reporte de tiquetes aprobados: filtros, tabla y exportación a Excel con los mismos filtros.
@@ -24,13 +43,16 @@ export async function ReporteTiquetes({ sp, base, soloLectura = false }: {
 }) {
   const leer = leerParametros(sp);
   const f = filtrosDesde(leer);
+  const orden = ordenDesde(leer);
   const pagina = paginaDesde(leer);
+  // El orden viaja en la dirección junto con los filtros (paginación, filtrar y Excel lo conservan).
+  const paramsOrden = orden ? { orden: orden.col, dir: orden.asc ? "asc" : "desc" } : {};
   const supabase = await supabaseServidor();
   const proveedoresOficiales = soloLectura ? [] : (await leerConfiguracion()).proveedores_oficiales;
 
   // Solo la página que se ve (de a 10); los totales son de todo el filtro (los suma la base).
   const [{ filas, total: cantidad, error }, totales, { data: compradores }, { data: extractoras }, { data: conProveedor }] = await Promise.all([
-    paginaInforme(supabase, f, pagina.desde, pagina.hasta),
+    paginaInforme(supabase, f, pagina.desde, pagina.hasta, orden),
     totalesInforme(supabase, f),
     supabase.from("perfiles").select("id, nombre").eq("rol", "comprador").order("nombre"),
     supabase.from("extractoras").select("id, nombre").order("nombre"),
@@ -44,7 +66,9 @@ export async function ReporteTiquetes({ sp, base, soloLectura = false }: {
 
   const { toneladas, total, sinPrecio } = totales;
   const hayFiltros = Object.values(f).some(Boolean);
-  const exportar = `/api/exportar/tiquetes?${new URLSearchParams(Object.entries(f).filter(([, v]) => v))}`;
+  const filtrosActivos = Object.entries(f).filter(([, v]) => v) as [string, string][];
+  const enc = { orden, base, filtros: filtrosActivos, por: pagina.por };
+  const exportar = `/api/exportar/tiquetes?${new URLSearchParams([...filtrosActivos, ...Object.entries(paramsOrden)])}`;
 
   return (
     <>
@@ -58,6 +82,7 @@ export async function ReporteTiquetes({ sp, base, soloLectura = false }: {
       <SelectorReporte actual="tiquetes" base={base} />
 
       <form className="tarjeta grid gap-3 sm:grid-cols-2 lg:grid-cols-4" method="get">
+        {orden && <><input type="hidden" name="orden" value={orden.col} /><input type="hidden" name="dir" value={orden.asc ? "asc" : "desc"} /></>}
         <label><span className="etiqueta">Desde (fecha de entrada)</span><input type="date" name="desde" defaultValue={f.desde} className="campo" /></label>
         <label><span className="etiqueta">Hasta</span><input type="date" name="hasta" defaultValue={f.hasta} className="campo" /></label>
         <label><span className="etiqueta">Comprador</span>
@@ -94,8 +119,8 @@ export async function ReporteTiquetes({ sp, base, soloLectura = false }: {
           <table className="w-full min-w-[56rem] text-sm">
             <thead className="bg-profundo text-left text-white">
               <tr>
-                <th className="p-3">Comprador</th><th className="p-3">Extractora</th><th className="p-3">Proveedor</th><th className="p-3">Fecha</th>
-                <th className="p-3">N° Tiquete</th><th className="p-3 text-right">Peso neto</th><th className="p-3 text-right">Precio / t</th><th className="p-3 text-right">Precio total</th><th className="p-3 text-center">{soloLectura ? "Foto" : "Acciones"}</th>
+                <Encabezado {...enc} col="comprador" texto="Comprador" /><Encabezado {...enc} col="extractora" texto="Extractora" /><Encabezado {...enc} col="proveedor" texto="Proveedor" /><Encabezado {...enc} col="fecha" texto="Fecha" />
+                <Encabezado {...enc} col="numero" texto="N° Tiquete" /><Encabezado {...enc} col="peso" texto="Peso neto" derecha /><Encabezado {...enc} col="precio" texto="Precio / t" derecha /><Encabezado {...enc} col="total" texto="Precio total" derecha /><th className="p-3 text-center">{soloLectura ? "Foto" : "Acciones"}</th>
               </tr>
             </thead>
             <tbody>
@@ -138,7 +163,7 @@ export async function ReporteTiquetes({ sp, base, soloLectura = false }: {
             </tfoot>
           </table>
         </div>
-        <Paginacion total={cantidad} pagina={pagina} base={base} parametros={Object.fromEntries(Object.entries(f).filter(([, v]) => v))} />
+        <Paginacion total={cantidad} pagina={pagina} base={base} parametros={Object.fromEntries([...filtrosActivos, ...Object.entries(paramsOrden)])} />
         </div>
       )}
     </>

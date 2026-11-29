@@ -14,6 +14,34 @@ export type FilaReporte = {
   placa: string | null; conductor: string | null; bascula: string | null; estado: string;
 };
 
+/**
+ * Orden de la tabla de «Reportes · Tiquetes» (decisión del usuario 2026-11-29): se toca el encabezado
+ * de una columna para ordenar ascendente y otra vez para descendente. Lo hace la base (vale para todas
+ * las páginas) y el Excel sale en el mismo orden. Sin `orden`: comprador y fecha, como siempre.
+ */
+export const COLUMNAS_ORDEN = {
+  comprador: "comprador", extractora: "extractora", proveedor: "proveedor", fecha: "fecha_entrada",
+  numero: "numero", peso: "peso_neto_t", precio: "precio_tonelada", total: "valor",
+} as const;
+export type ColumnaOrden = keyof typeof COLUMNAS_ORDEN;
+export type Orden = { col: ColumnaOrden; asc: boolean } | null;
+
+export function ordenDesde(leer: (clave: string) => string | null | undefined): Orden {
+  const col = (leer("orden") ?? "").trim();
+  if (!(col in COLUMNAS_ORDEN)) return null;
+  return { col: col as ColumnaOrden, asc: (leer("dir") ?? "") !== "desc" };
+}
+
+/** Compara dos filas según el orden elegido (vacíos siempre al final); para el Excel. */
+function compararFilas(a: FilaReporte, b: FilaReporte, o: NonNullable<Orden>): number {
+  const campo = COLUMNAS_ORDEN[o.col] as keyof FilaReporte;
+  const x = a[campo], y = b[campo];
+  if (x == null || x === "") return y == null || y === "" ? 0 : 1;
+  if (y == null || y === "") return -1;
+  const r = typeof x === "number" && typeof y === "number" ? x - y : String(x).localeCompare(String(y), "es");
+  return (o.asc ? r : -r) || a.fecha_entrada.localeCompare(b.fecha_entrada) || a.id.localeCompare(b.id);
+}
+
 export function filtrosDesde(leer: (clave: string) => string | null | undefined): FiltrosInforme {
   const v = (k: string) => (leer(k) ?? "").trim();
   return { desde: v("desde"), hasta: v("hasta"), comprador: v("comprador"), extractora: v("extractora"), proveedor: v("proveedor"), numero: v("numero") };
@@ -24,7 +52,7 @@ export function filtrosDesde(leer: (clave: string) => string | null | undefined)
  * Colombia), ordenados por comprador y fecha. Lee en bloques de 1.000 hasta `maximo`.
  */
 export async function consultarInforme(
-  supabase: Awaited<ReturnType<typeof supabaseServidor>>, f: FiltrosInforme, maximo = 100_000,
+  supabase: Awaited<ReturnType<typeof supabaseServidor>>, f: FiltrosInforme, maximo = 100_000, orden: Orden = null,
 ): Promise<{ filas: FilaReporte[]; error?: string }> {
   const filas: FilaReporte[] = [];
   for (let desde = 0; desde < maximo; desde += 1000) {
@@ -55,7 +83,8 @@ export async function consultarInforme(
     }
     if (!data || data.length < 1000) break;
   }
-  filas.sort((a, b) => a.comprador.localeCompare(b.comprador, "es") || a.fecha_entrada.localeCompare(b.fecha_entrada));
+  if (orden) filas.sort((a, b) => compararFilas(a, b, orden));
+  else filas.sort((a, b) => a.comprador.localeCompare(b.comprador, "es") || a.fecha_entrada.localeCompare(b.fecha_entrada));
   return { filas };
 }
 
@@ -68,11 +97,14 @@ const limpiarNumero = (n: string) => n.replace(/[%_]/g, "");
  * tiquetes hay en total con el filtro. Solo se traen las filas que se ven.
  */
 export async function paginaInforme(
-  supabase: Awaited<ReturnType<typeof supabaseServidor>>, f: FiltrosInforme, desde: number, hasta: number,
+  supabase: Awaited<ReturnType<typeof supabaseServidor>>, f: FiltrosInforme, desde: number, hasta: number, orden: Orden = null,
 ): Promise<{ filas: FilaReporte[]; total: number; error?: string }> {
   let q = supabase.from("tiquetes_reporte")
-    .select("id, numero, proveedor, imagen_ruta, fecha_entrada, peso_neto_t, precio_tonelada, valor, extractora_id, comprador_id, peso_bruto_kg, tara_kg, neto_impreso_kg, placa, conductor, bascula, estado, comprador, comprador_celular, extractora", { count: "exact" })
-    .order("comprador").order("fecha_entrada").order("id");
+    .select("id, numero, proveedor, imagen_ruta, fecha_entrada, peso_neto_t, precio_tonelada, valor, extractora_id, comprador_id, peso_bruto_kg, tara_kg, neto_impreso_kg, placa, conductor, bascula, estado, comprador, comprador_celular, extractora", { count: "exact" });
+  // Orden elegido (vacíos al final) y, para desempatar, fecha e id; si no, comprador y fecha.
+  q = orden
+    ? q.order(COLUMNAS_ORDEN[orden.col], { ascending: orden.asc, nullsFirst: false }).order("fecha_entrada").order("id")
+    : q.order("comprador").order("fecha_entrada").order("id");
   if (FECHA.test(f.desde)) q = q.gte("fecha_entrada", `${f.desde}T00:00:00-05:00`);
   if (FECHA.test(f.hasta)) q = q.lte("fecha_entrada", `${f.hasta}T23:59:59.999-05:00`);
   if (UUID.test(f.comprador)) q = q.eq("comprador_id", f.comprador);

@@ -3,7 +3,7 @@ import { perfilActual, puedeConsultar } from "@/lib/sesion";
 import { supabaseServidor } from "@/lib/supabase/servidor";
 import { hoyColombia } from "@/lib/fechas";
 import { informeTiquetesExcel } from "@/lib/informes/tiquetes-excel";
-import { consultarInforme, filtrosDesde, textoFiltros } from "@/lib/informes/consulta";
+import { consultarInforme, filtrosDesde, ordenDesde, textoFiltros } from "@/lib/informes/consulta";
 
 export const maxDuration = 60;
 
@@ -14,7 +14,8 @@ export async function GET(request: NextRequest) {
 
   const f = filtrosDesde((k) => request.nextUrl.searchParams.get(k));
   const supabase = await supabaseServidor();
-  const { filas, error } = await consultarInforme(supabase, f);
+  // Mismo orden que la tabla en pantalla.
+  const { filas, error } = await consultarInforme(supabase, f, undefined, ordenDesde((k) => request.nextUrl.searchParams.get(k)));
   if (error) return NextResponse.json({ error }, { status: 500 });
 
   const [{ data: comp }, { data: ext }] = await Promise.all([
