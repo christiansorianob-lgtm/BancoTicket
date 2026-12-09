@@ -67,8 +67,8 @@ export default async function TiquetesAdmin({ searchParams }: PageProps<"/admin/
   }
 
   /**
-   * Para el precio en bloque: cuántos tiquetes VIGENTES del filtro tienen y no tienen precio (mismas
-   * condiciones que `asignar_precio_bloque`: fechas, extractora y comprador). Solo cuenta.
+   * Para el precio en bloque: cuántos tiquetes VIGENTES del filtro tienen y no tienen precio, con TODOS
+   * los filtros de la lista (las mismas condiciones que `asignar_precio_bloque_filtro`). Solo cuenta.
    */
   async function conteoPrecios() {
     const base = () => {
@@ -77,6 +77,9 @@ export default async function TiquetesAdmin({ searchParams }: PageProps<"/admin/
       if (hastaISO) q = q.lte("fecha_entrada", hastaISO);
       if (f.extractora) q = q.eq("extractora_id", f.extractora);
       if (f.comprador) q = q.eq("comprador_id", f.comprador);
+      if (numero) q = q.ilike("numero", `%${numero}%`);
+      if (f.proveedor === SIN_PROVEEDOR) q = q.is("proveedor", null);
+      else if (f.proveedor) q = q.eq("proveedor", f.proveedor);
       return q;
     };
     const [{ count: sin }, { count: con }] = await Promise.all([base().is("precio_tonelada", null), base().not("precio_tonelada", "is", null)]);
@@ -153,12 +156,10 @@ export default async function TiquetesAdmin({ searchParams }: PageProps<"/admin/
 
       {/* El precio en bloque no filtra por N° de tiquete ni por proveedor: con esos filtros se oculta para
           no aplicar el precio a más tiquetes de los que se ven. Para uno solo, «Cambiar precio» en su tarjeta. */}
-      {f.estado === "vigente" && (numero || f.proveedor) && (
-        <p className="tarjeta text-sm text-suave">Con el filtro de N° de tiquete o de proveedor no se ofrece el precio en bloque. Use «Cambiar precio» en el tiquete, o quite esos filtros para asignar precio en bloque.</p>
-      )}
-      {f.estado === "vigente" && !numero && !f.proveedor && (
-        <PrecioBloque filtros={{ desde: f.desde, hasta: f.hasta, extractora: f.extractora, comprador: f.comprador }}
-          sinPrecio={precios.sinPrecio} conPrecio={precios.conPrecio} abierto={f.sinPrecio} />
+      {/* «Lo que ve es lo que se cambia» (2026-12-09): el precio en bloque usa todos los filtros de la lista. */}
+      {f.estado === "vigente" && (
+        <PrecioBloque filtros={{ desde: f.desde, hasta: f.hasta, extractora: f.extractora, comprador: f.comprador, proveedor: f.proveedor, numero }}
+          soloSinPrecio={f.sinPrecio} sinPrecio={precios.sinPrecio} conPrecio={precios.conPrecio} abierto={f.sinPrecio} />
       )}
 
       <p className="text-sm text-suave">{total.toLocaleString("es-CO")} tiquete(s) en el filtro · {formatoToneladas(suma.toneladas)} · {formatoPesos(suma.valor)}</p>

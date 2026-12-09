@@ -180,13 +180,21 @@ export async function asignarPrecioBloque(form: FormData): Promise<Resultado> {
   await exigirAdmin();
   const precio = montoDesdeTexto(String(form.get("precio") ?? ""));
   if (precio === null || precio <= 0) return fallo("Escriba un precio por tonelada válido");
+  // «Lo que ve es lo que se cambia» (decisión del usuario 2026-12-09, migración 0040): los mismos
+  // filtros de la lista de Tiquetes y precios, incluidos proveedor, N° de tiquete y «Solo sin precio».
+  const proveedor = String(form.get("proveedor") ?? "");
+  const sinProveedor = proveedor === "__sin__";
+  const numero = (textoODefecto(form.get("numero")) ?? "").replace(/[%_]/g, "") || null;
   const filtros = {
     p_desde: textoODefecto(form.get("desde")),
     p_hasta: textoODefecto(form.get("hasta")),
     p_extractora: textoODefecto(form.get("extractora")),
     p_comprador: textoODefecto(form.get("comprador")),
+    p_proveedor: sinProveedor ? null : textoODefecto(proveedor),
+    p_sin_proveedor: sinProveedor,
+    p_numero: numero,
   };
-  const soloSinPrecio = form.get("solo_sin_precio") === "on";
+  const soloSinPrecio = form.get("solo_sin_precio") === "1";
   const supabase = await supabaseServidor();
 
   // Compradores afectados, para avisarles.
@@ -195,10 +203,13 @@ export async function asignarPrecioBloque(form: FormData): Promise<Resultado> {
   if (filtros.p_hasta) q = q.lte("fecha_entrada", `${filtros.p_hasta}T23:59:59.999-05:00`);
   if (filtros.p_extractora) q = q.eq("extractora_id", filtros.p_extractora);
   if (filtros.p_comprador) q = q.eq("comprador_id", filtros.p_comprador);
+  if (filtros.p_sin_proveedor) q = q.is("proveedor", null);
+  else if (filtros.p_proveedor) q = q.eq("proveedor", filtros.p_proveedor);
+  if (filtros.p_numero) q = q.ilike("numero", `%${filtros.p_numero}%`);
   if (soloSinPrecio) q = q.is("precio_tonelada", null);
   const { data: afectados } = await q;
 
-  const { data: n, error } = await supabase.rpc("asignar_precio_bloque", {
+  const { data: n, error } = await supabase.rpc("asignar_precio_bloque_filtro", {
     p_precio: precio, ...filtros, p_solo_sin_precio: soloSinPrecio, p_motivo: textoODefecto(form.get("motivo")),
   });
   if (error) return fallo(error.message);
