@@ -10,6 +10,7 @@ import { formatoNit, NOMBRE_FORMA_PAGO } from "@/lib/facturas/tipos";
 import { anularAbono, eliminarAbono } from "../../acciones";
 import { ConMotivo } from "../../[id]/formularios";
 import { TarjetaCuenta } from "../../tarjeta-cuenta";
+import { SubirSoporteAbono } from "./subir-soporte";
 
 /**
  * Cuentas del cliente (decisión del usuario 2026-11-10): una por cada emisor, independientes entre sí.
@@ -110,6 +111,8 @@ export default async function CuentaCliente({ params, searchParams }: PageProps<
                 {m.tipo === "abono" && (
                   <div className="mt-2 flex flex-wrap items-start gap-2">
                     {urlDe(m.soporte_path) && <a href={urlDe(m.soporte_path) ?? undefined} target="_blank" rel="noopener noreferrer" className="boton-secundario min-h-9 text-sm"><Paperclip className="size-4" aria-hidden /> Ver soporte</a>}
+                    {/* Sin soporte y vigente: se puede adjuntar después (2026-12-10). */}
+                    {!m.soporte_path && m.vigente && <SubirSoporteAbono id={m.id} descripcion={`abono de ${formatoPesos(m.abono)} del ${fecha(m.fecha)}`} />}
                     <details className="w-full">
                       <summary className="cursor-pointer text-sm font-semibold text-error">{m.vigente ? "Anular abono" : "Eliminar abono"}</summary>
                       <div className="mt-2">

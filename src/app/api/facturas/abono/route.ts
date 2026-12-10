@@ -1,12 +1,9 @@
-import { randomUUID } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { NextResponse } from "next/server";
-import sharp from "sharp";
 import { esGestor, perfilActual } from "@/lib/sesion";
 import { supabaseServidor } from "@/lib/supabase/servidor";
-import { supabaseAdmin } from "@/lib/supabase/admin";
 import { montoDesdeTexto } from "@/lib/numeros";
-import { MAX_BYTES_FACTURA, tipoReal } from "@/lib/facturas/validar";
+import { borrarSoporte, guardarSoporteAbono } from "@/lib/facturas/soporte";
 import { FORMAS_PAGO } from "@/lib/facturas/tipos";
 
 /**
@@ -33,14 +30,9 @@ export async function POST(request: Request) {
   let soporte_path: string | null = null;
   const archivo = form.get("soporte");
   if (archivo instanceof File && archivo.size > 0) {
-    if (archivo.size > MAX_BYTES_FACTURA) return NextResponse.json({ error: "El soporte pesa más de 4 MB" }, { status: 400 });
-    let bytes: Buffer = Buffer.from(await archivo.arrayBuffer());
-    const tipo = tipoReal(bytes);
-    if (!tipo) return NextResponse.json({ error: "El soporte debe ser foto (JPG, PNG, WebP) o PDF" }, { status: 400 });
-    if (tipo !== "pdf") bytes = await sharp(bytes).rotate().resize(2000, 2000, { fit: "inside", withoutEnlargement: true }).jpeg({ quality: 82 }).toBuffer();
-    soporte_path = `abonos/${new Date().getFullYear()}/${randomUUID()}.${tipo === "pdf" ? "pdf" : "jpg"}`;
-    const { error } = await supabaseAdmin().storage.from("facturas").upload(soporte_path, bytes, { contentType: tipo === "pdf" ? "application/pdf" : "image/jpeg" });
-    if (error) return NextResponse.json({ error: "No se pudo guardar el soporte" }, { status: 500 });
+    const guardado = await guardarSoporteAbono(archivo);
+    if ("error" in guardado) return NextResponse.json({ error: guardado.error }, { status: 400 });
+    soporte_path = guardado.ruta;
   }
 
   const supabase = await supabaseServidor();
@@ -49,7 +41,7 @@ export async function POST(request: Request) {
     realizado_por: texto("realizado_por"), observacion: texto("observacion"), soporte_path,
   } });
   if (error) {
-    if (soporte_path) await supabaseAdmin().storage.from("facturas").remove([soporte_path]);
+    if (soporte_path) await borrarSoporte(soporte_path);
     return NextResponse.json({ error: error.message }, { status: 400 });
   }
   revalidatePath("/facturas", "layout");
