@@ -4,7 +4,8 @@ import { perfilActual } from "@/lib/sesion";
 import { supabaseAdmin } from "@/lib/supabase/admin";
 import { supabaseServidor } from "@/lib/supabase/servidor";
 import { leerConfiguracion } from "@/lib/config";
-import { lectorConfigurado } from "@/lib/lectura/lector-ia";
+import { leerReforzada, lectorConfigurado } from "@/lib/lectura/lector-ia";
+import { combinarLecturas, necesitaReforzada } from "@/lib/lectura/reforzada";
 import { aplicarControles } from "@/lib/lectura/controles";
 import { firmar } from "@/lib/lectura/firma";
 import type { LecturaCruda } from "@/lib/lectura/tipos";
@@ -12,7 +13,8 @@ import { extractorasConocidas } from "@/lib/lectura/aprender-guardar";
 import { nitBase } from "@/lib/lectura/aprender";
 import { revisarFotoServidor } from "@/lib/camara/revisar-foto";
 
-export const maxDuration = 60;
+// 120 s: la lectura reforzada (segunda lectura con un modelo más fuerte) puede tardar más.
+export const maxDuration = 120;
 
 const TIPOS = ["image/webp", "image/jpeg"] as const;
 const MAX_BYTES = 600_000;
@@ -91,6 +93,28 @@ export async function POST(request: Request) {
     });
   }
 
+  // Lectura reforzada (decisión del usuario 2026-12-11): solo extractoras de la configuración (hoy
+  // Lukeoil) y solo si la primera lectura dudó de un vital o no lo leyó. Si falla, queda la primera.
+  let notaReforzada: string | null = null;
+  const reforzada = config.lectura_reforzada;
+  if (cruda && extractora && reforzada?.activa && (reforzada.extractoras ?? []).includes(extractora.id) && necesitaReforzada(cruda)) {
+    try {
+      const segunda = await leerReforzada(
+        { base64: bytes.toString("base64"), tipo: imagen.type as (typeof TIPOS)[number] },
+        { nombre: extractora.nombre, nit: extractora.nit, nombres_impresos: extractora.nombres_impresos, formatos: extractora.formatos.map((f) => f.plantilla) },
+        reforzada.modelo || "claude-sonnet-5-5", perfil.id,
+      );
+      const unidas = combinarLecturas(cruda, segunda);
+      cruda = unidas.cruda;
+      notaReforzada = unidas.nota;
+      console.info("lectura_reforzada", JSON.stringify({
+        numero: segunda.numero_tiquete, fecha: segunda.fecha_entrada, neto: segunda.peso_neto_impreso_kg, dudosos: cruda.campos_dudosos, nota: notaReforzada,
+      }));
+    } catch (e) {
+      console.error("Fallo de lectura reforzada (se usa la primera)", e);
+    }
+  }
+
   const resultado = cruda
     ? aplicarControles(cruda, {
       placaObligatoria: config.placa_obligatoria,
@@ -145,6 +169,6 @@ export async function POST(request: Request) {
     dudosos: resultado.dudosos,
     extractora: ext,
     posiblesDuplicados: parecidos ?? [],
-    token: firmar({ ...base, tipo: "lectura", extractora_id: ext.id, datos: resultado.datos, dudosos: resultado.dudosos, notaIA: resultado.notaIA, notaFecha: resultado.notaFecha ?? null }),
+    token: firmar({ ...base, tipo: "lectura", extractora_id: ext.id, datos: resultado.datos, dudosos: resultado.dudosos, notaIA: resultado.notaIA, notaFecha: resultado.notaFecha ?? null, notaReforzada }),
   });
 }

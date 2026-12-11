@@ -21,6 +21,10 @@ export const UMBRALES = {
   // Fracción de bloques con texto impreso (fondo claro + trazos oscuros + bordes). Calibrado con
   // fotos reales (2026-10-20): tiquetes 0,31–0,59; mantel, teclado, telas y fondos 0–0,04.
   textoMin: 0.15,
+  // Papel térmico desteñido (decisión del usuario 2026-12-11, caso Lukeoil N° 39994: 0,073 con la regla
+  // normal, 0,304 con la suave): si no pasa, se mide otra vez aceptando letras GRISES (contraste 30 en vez
+  // de 45, bordes 40 en vez de 60) y se exige un poco más de texto. Palmali 0,50 y Oleoflores 0,61 con ella.
+  textoMinSuave: 0.2,
   papelMin: 0.45, // fracción del marco ocupada por el tiquete
   bordeMax: 0.92, // si el papel cubre todo el borde del marco, el tiquete se sale
 };
@@ -32,7 +36,7 @@ const luminancia = (img: ImageData) => luminanciaRGBA(img.data);
  * fondo claro (con cualquier tinte), trazos oscuros y bordes nítidos: letras sobre papel.
  * Devuelve la fracción de bloques con texto. Corre en el celular, sin costo de IA.
  */
-function fraccionTexto(lum: Float32Array, w: number, h: number): number {
+function fraccionTexto(lum: Float32Array, w: number, h: number, contraste = 45, borde = 60): number {
   const B = 32;
   const hist = new Uint16Array(256);
   let total = 0, conTexto = 0;
@@ -48,8 +52,8 @@ function fraccionTexto(lum: Float32Array, w: number, h: number): number {
       for (let y = by; y < by + B; y++) {
         for (let x = bx; x < bx + B; x++) {
           const i = y * w + x;
-          if (lum[i] < mediana - 45) oscuros++;
-          if (Math.abs(4 * lum[i] - lum[i - 1] - lum[i + 1] - lum[i - w] - lum[i + w]) > 60) bordes++;
+          if (lum[i] < mediana - contraste) oscuros++;
+          if (Math.abs(4 * lum[i] - lum[i - 1] - lum[i + 1] - lum[i - w] - lum[i + w]) > borde) bordes++;
         }
       }
       const fo = oscuros / (B * B), fb = bordes / (B * B);
@@ -57,6 +61,11 @@ function fraccionTexto(lum: Float32Array, w: number, h: number): number {
     }
   }
   return total ? conTexto / total : 0;
+}
+
+/** ¿Hay texto impreso? Regla normal y, si no alcanza, la suave para papel térmico desteñido. */
+export function hayTexto(lum: Float32Array, w: number, h: number): boolean {
+  return fraccionTexto(lum, w, h) >= UMBRALES.textoMin || fraccionTexto(lum, w, h, 30, 40) >= UMBRALES.textoMinSuave;
 }
 
 /** Para la foto final o una imagen de la galería: ¿parece un documento impreso? */
@@ -67,7 +76,7 @@ export function pareceDocumento(fuente: CanvasImageSource & { width: number; hei
   c.height = Math.round(fuente.height * escala);
   const ctx = c.getContext("2d", { willReadFrequently: true })!;
   ctx.drawImage(fuente, 0, 0, c.width, c.height);
-  return fraccionTexto(luminancia(ctx.getImageData(0, 0, c.width, c.height)), c.width, c.height) >= UMBRALES.textoMin;
+  return hayTexto(luminancia(ctx.getImageData(0, 0, c.width, c.height)), c.width, c.height);
 }
 
 /**
@@ -113,7 +122,7 @@ export function analizarCuadro(img: ImageData, previo?: Float32Array | null) {
   const u = UMBRALES;
   const verificaciones: Verificacion[] = [
     // Bloquean: sin esto la foto no sirve.
-    { clave: "tiquete", bloquea: true, ok: fraccionTexto(lum, w, h) >= u.textoMin, aviso: "Apunte la cámara a un tiquete: no se ve texto impreso" },
+    { clave: "tiquete", bloquea: true, ok: hayTexto(lum, w, h), aviso: "Apunte la cámara a un tiquete: no se ve texto impreso" },
     { clave: "luz", bloquea: true, ok: brillo >= u.brilloMin && brillo <= u.brilloMax, aviso: brillo < u.brilloMin ? "Poca luz" : "Demasiada luz" },
     { clave: "quieto", bloquea: true, ok: movimiento <= u.movimientoMax, aviso: "Sostén el celular quieto" },
     { clave: "enfoque", bloquea: true, ok: nitidez >= u.nitidezMin, aviso: "Imagen borrosa: espera a que enfoque" },

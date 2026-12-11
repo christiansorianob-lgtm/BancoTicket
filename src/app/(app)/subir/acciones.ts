@@ -30,7 +30,7 @@ export async function enviarTiquete(token: string): Promise<ResultadoEnvio> {
       motivo_revision: aVerificar.length > 0 ? `Verificar: ${aVerificar.join(", ")}` : null,
       // nota_ia: qué dígito dudó la IA en los datos vitales; se le muestra a la administradora.
       // nota_fecha: el año venía cortado y se completó (extractoras_anio_incompleto).
-      datos_leidos: { ...l.datos, ...(l.notaIA ? { nota_ia: l.notaIA } : {}), ...(l.notaFecha ? { nota_fecha: l.notaFecha } : {}) },
+      datos_leidos: { ...l.datos, ...(l.notaIA ? { nota_ia: l.notaIA } : {}), ...(l.notaFecha ? { nota_fecha: l.notaFecha } : {}), ...(l.notaReforzada ? { nota_reforzada: l.notaReforzada } : {}) },
     },
   });
   if (error) {

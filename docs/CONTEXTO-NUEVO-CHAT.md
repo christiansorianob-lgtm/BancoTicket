@@ -1,7 +1,7 @@
 # BancoTicket — contexto para continuar en un chat nuevo de Claude Code
 
 > **Cómo usarlo:** abre el chat nuevo **en la carpeta `C:\PROYECTOS WEB\BANCOTICKET`** (así carga `CLAUDE.md` y `AGENTS.md`) y escribe: «Lee `docs/CONTEXTO-NUEVO-CHAT.md` y continuemos».
-> **Fecha de corte:** 2026-11-10 (para continuar en el chat «BancoTicket V5»). **Estado:** **en producción** desde el 21-oct (tiquetes, anticipos, reportes, consultor, facturas de venta con abonos por cliente y respaldo completo). Migraciones aplicadas: **0001 a 0041**.
+> **Fecha de corte:** 2026-11-10 (para continuar en el chat «BancoTicket V5»). **Estado:** **en producción** desde el 21-oct (tiquetes, anticipos, reportes, consultor, facturas de venta con abonos por cliente y respaldo completo). Migraciones aplicadas: **0001 a 0042**.
 > La bitácora completa de decisiones está en `docs/NOTAS.md` (lo más reciente arriba). Guía de respaldo y restauración: `docs/RESPALDO.md`.
 
 ---
@@ -97,9 +97,9 @@ tiquetes-ejemplo/                     fotos reales con datos personales (en .git
 
 ## 6. Base de datos
 
-**Migraciones aplicadas: 0001 a 0041.** Nunca editar una aplicada; crear la siguiente (`0042_nombre.sql`) y aplicarla con:
+**Migraciones aplicadas: 0001 a 0042.** Nunca editar una aplicada; crear la siguiente (`0043_nombre.sql`) y aplicarla con:
 ```
-node --env-file=.env.local scripts/aplicar-sql.mjs supabase/migrations/0042_nombre.sql
+node --env-file=.env.local scripts/aplicar-sql.mjs supabase/migrations/0043_nombre.sql
 ```
 (una transacción; usa `POSTGRES_URL_NON_POOLING`). Al crear una migración, actualizar también `MIGRACIONES` en `src/app/(app)/admin/backups/respaldo.tsx` (va en el resumen del respaldo). Un valor nuevo de un enum no se puede usar en la misma transacción en que se agrega.
 
@@ -129,6 +129,7 @@ node --env-file=.env.local scripts/aplicar-sql.mjs supabase/migrations/0042_nomb
 | 0032 | facturas: `descripcion` del ítem y `tipo` (FRUTA, COMISION, OTRO) |
 | 0033 | `configuracion.tarifas_por_tipo_factura`: fruta IVA 5 % / ReteFuente 1,5 %; comisión IVA 19 % / ReteFuente 11 %; retención en $ 0 = no aplicada |
 | 0035 | `configuracion.extractoras_anio_incompleto` (Oleoflores): año cortado en la fecha se completa con el año actual, con nota |
+| 0042 | `configuracion.lectura_reforzada` (Lukeoil): segunda lectura con Sonnet 5.5 si la primera duda de un vital; se apaga a pedido del usuario |
 | 0041 | `fact_poner_soporte_abono`: soporte de un abono vigente después de registrarlo (sin reemplazo) |
 | 0040 | `asignar_precio_bloque_filtro`: precio en bloque con todos los filtros de Tiquetes y precios («lo que ve es lo que se cambia») |
 | 0039 | se quitó «CONSORCIO AGROPALMA» de `proveedores_oficiales` (mala lectura) |
@@ -150,6 +151,8 @@ Tablas: `perfiles`, `extractoras`, `formatos_extractora`, `anticipos` (estado `p
 7. **Regla del usuario: cualquier cambio que aumente tokens de IA se consulta antes.**
 8. **Antes de la IA (sin IA):** cámara guiada y revisión de nitidez; se envía la foto original, sin girar.
 9. **Leer no registra:** el tiquete se registra solo al tocar «Coincide, enviar» (un paso, todo o nada). Si se guardó, sale la ventana **«Tiquete registrado correctamente»**; si falla, el error indica revisar «Mis tiquetes → Pendientes» antes de repetir.
+
+**Retomado a pedido del usuario (2026-12-11):** segunda lectura con un modelo más fuerte, solo para Lukeoil y solo con duda en un vital (migración 0042).
 
 **Probado y descartado (no repetir sin que el usuario lo pida):** resolución mínima; rechazar por bruto/tara dudosos; límite de campos dudosos; lista de proveedores; recorte + efecto escaneo; **girar la foto** (por reglas, sensor o IA); segunda lectura con IA; varias fotos; pantalla propia de «base no disponible» (se dejó para después: caso raro).
 

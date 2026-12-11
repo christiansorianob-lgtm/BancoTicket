@@ -56,6 +56,35 @@ export class LectorIA implements LectorTiquete {
   }
 }
 
+/** Indicaciones extra de la lectura reforzada (papel térmico desteñido, ej. Lukeoil). */
+const REFORZADA = `
+LECTURA REFORZADA: una primera lectura de esta foto dudó de un dato crítico. El papel puede ser térmico, desteñido, arrugado o con sombras: revisa con especial cuidado el número de tiquete, el peso neto impreso y la fecha de entrada, dígito por dígito. Mantén la regla: si un dígito no es 100 % seguro, márcalo en "campos_dudosos" y explica en "observaciones" qué dígito y qué opciones. No adivines ni completes con la resta bruto − tara.`;
+
+/**
+ * Segunda lectura con un modelo más fuerte (decisión del usuario 2026-12-11): misma foto ORIGINAL,
+ * solo la extractora ya identificada. Si el modelo rechaza o no termina, lanza error y la ruta se queda
+ * con la primera lectura. Queda en consumo_ia como 'lectura_reforzada'.
+ */
+export async function leerReforzada(imagen: { base64: string; tipo: "image/webp" | "image/jpeg" }, extractora: ExtractoraParaLeer, modelo: string, usuarioId?: string) {
+  const respuesta = await new Anthropic().messages.parse({
+    model: modelo,
+    max_tokens: 16000,
+    output_config: { effort: "high", format: zodOutputFormat(LecturaCruda) },
+    system: INSTRUCCIONES + REFORZADA,
+    messages: [{
+      role: "user",
+      content: [
+        { type: "image", source: { type: "base64", media_type: imagen.tipo, data: imagen.base64 } },
+        { type: "text", text: `Extractoras registradas:\n${JSON.stringify([extractora])}\n\nExtrae los campos del tiquete.` },
+      ],
+    }],
+  });
+  await registrarConsumo("lectura_reforzada", modelo, respuesta.usage, usuarioId);
+  if (respuesta.stop_reason === "refusal") throw new Error("La lectura reforzada rechazó la imagen");
+  if (respuesta.stop_reason === "max_tokens" || !respuesta.parsed_output) throw new Error("Lectura reforzada incompleta");
+  return respuesta.parsed_output;
+}
+
 export function lectorConfigurado(): LectorTiquete {
   // Fase 2: LECTOR_TIQUETES=ocr usará Tesseract.js con plantillas por extractora.
   return new LectorIA();

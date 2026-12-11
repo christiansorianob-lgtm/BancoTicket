@@ -4,6 +4,7 @@ import { supabaseAdmin } from "@/lib/supabase/admin";
 /** Precio por millón de tokens (USD), tarifa publicada de Anthropic a octubre de 2026. */
 const PRECIOS: Record<string, { entrada: number; salida: number }> = {
   "claude-haiku-5-5": { entrada: 0.1, salida: 0.5 },
+  "claude-sonnet-5-5": { entrada: 2, salida: 10 },
   "claude-opus-5-5": { entrada: 4, salida: 20 },
 };
 
@@ -16,7 +17,7 @@ type Extra = { modulo?: "tiquetes" | "facturas"; tipo_archivo?: "pdf" | "imagen"
  * Guarda tokens y costo estimado de una llamada a la IA. Nunca hace fallar la operación.
  * Devuelve el id del registro (para anotarle después el resultado o la factura creada), o null.
  */
-export async function registrarConsumo(tipo: "lectura" | "aprendizaje" | "factura", modelo: string, uso: Uso | null | undefined, usuarioId?: string, extra?: Extra): Promise<number | null> {
+export async function registrarConsumo(tipo: "lectura" | "lectura_reforzada" | "aprendizaje" | "factura", modelo: string, uso: Uso | null | undefined, usuarioId?: string, extra?: Extra): Promise<number | null> {
   try {
     const entrada = (uso?.input_tokens ?? 0) + (uso?.cache_creation_input_tokens ?? 0) + (uso?.cache_read_input_tokens ?? 0);
     const salida = uso?.output_tokens ?? 0;

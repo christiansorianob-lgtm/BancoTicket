@@ -93,6 +93,7 @@ export default async function Pendientes() {
                   </span>
                 )}
                 {esNuevo(t.proveedor) && <Chip tono="alerta">Proveedor nuevo: no está en la lista oficial</Chip>}
+                {(t.datos_leidos as { nota_reforzada?: string } | null)?.nota_reforzada && <Chip tono="primario">{(t.datos_leidos as { nota_reforzada: string }).nota_reforzada}</Chip>}
                 {t.requiere_revision && <Chip tono="alerta">{t.motivo_revision ?? "Revisar"}</Chip>}
                 <Chip tono={t.origen === "camara" ? "primario" : "alerta"}>{t.origen === "camara" ? "Cámara" : "Galería"}</Chip>
               </div>

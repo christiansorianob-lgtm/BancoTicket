@@ -20,6 +20,8 @@ export type Configuracion = {
   extractoras_anio_incompleto: string[];
   /** Nombres oficiales de los proveedores (migración 0038): el de cada tiquete nuevo se estandariza. */
   proveedores_oficiales: string[];
+  /** Lectura reforzada (migración 0042): segunda lectura con un modelo más fuerte si dudó de un vital. */
+  lectura_reforzada: { activa: boolean; extractoras: string[]; modelo: string };
 };
 
 const PREDETERMINADA: Configuracion = {
@@ -34,6 +36,7 @@ const PREDETERMINADA: Configuracion = {
   compradores_ocultos_consultor: [],
   extractoras_anio_incompleto: [],
   proveedores_oficiales: [],
+  lectura_reforzada: { activa: false, extractoras: [], modelo: "claude-sonnet-5-5" },
 };
 
 /** Valores pendientes de decisión: viven en la tabla `configuracion`. */

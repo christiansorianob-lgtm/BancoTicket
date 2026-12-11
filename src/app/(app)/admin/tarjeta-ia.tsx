@@ -26,8 +26,10 @@ export async function TarjetaIA() {
   const tiquetes = de((x) => x.modulo === "tiquetes" && x.tipo === "lectura");
   const facturas = de((x) => x.modulo === "facturas");
   const formatos = de((x) => x.tipo === "aprendizaje");
+  // Segunda lectura con un modelo más fuerte (Lukeoil, migración 0042), aparte para ver su costo.
+  const reforzadas = de((x) => x.modulo === "tiquetes" && x.tipo === "lectura_reforzada");
   const total = de(() => true);
-  const otros = total.costo - tiquetes.costo - facturas.costo - formatos.costo; // ajustes para cuadrar con la Console
+  const otros = total.costo - tiquetes.costo - facturas.costo - formatos.costo - reforzadas.costo; // ajustes para cuadrar con la Console
   const cargado = (recargas ?? []).reduce((s, r) => s + Number(r.monto_usd), 0);
   const saldo = cargado - total.costo;
   const usado = cargado > 0 ? Math.min(100, (total.costo / cargado) * 100) : 0;
@@ -75,6 +77,7 @@ export async function TarjetaIA() {
         <div className="flex justify-between gap-2"><dt className="text-suave">Lecturas de facturas ({facturas.usos.toLocaleString("es-CO")})</dt><dd className="font-semibold">{usd(facturas.costo)}</dd></div>
         <div className="flex justify-between gap-2"><dt className="text-suave">Promedio por factura</dt><dd className="font-semibold">{usd(facturas.usos ? facturas.costo / facturas.usos : 0, 4)}</dd></div>
         <div className="flex justify-between gap-2"><dt className="text-suave">Formatos aprendidos ({formatos.usos})</dt><dd className="font-semibold">{usd(formatos.costo)}</dd></div>
+        <div className="flex justify-between gap-2"><dt className="text-suave">Lecturas reforzadas ({reforzadas.usos}; este mes {reforzadas.usosMes})</dt><dd className="font-semibold">{usd(reforzadas.costo)}</dd></div>
         {otros > 0.00005 && <div className="flex justify-between gap-2"><dt className="text-suave">Ajustes para cuadrar con la Console</dt><dd className="font-semibold">{usd(otros)}</dd></div>}
       </dl>
 

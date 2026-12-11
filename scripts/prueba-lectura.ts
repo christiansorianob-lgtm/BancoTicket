@@ -6,6 +6,7 @@ import type { LecturaCruda } from "../src/lib/lectura/tipos";
 import { textoSaldo } from "../src/lib/saldo";
 import { sonParecidos } from "../src/lib/lectura/parecidos";
 import { estandarizarProveedor } from "../src/lib/lectura/proveedores";
+import { combinarLecturas, necesitaReforzada } from "../src/lib/lectura/reforzada";
 import { armarCuenta } from "../src/lib/informes/movimientos";
 import { ajustarLectura, completarNit, completarPrecio, digitoVerificacion, fallasFactura, tipoReal, validarFactura } from "../src/lib/facturas/validar";
 import { comprobarFactura, TARIFAS_POR_TIPO_PREDETERMINADAS } from "../src/lib/facturas/comprobacion";
@@ -185,6 +186,25 @@ igual("nombre parecido pero distinto no se confunde", estandarizarProveedor("GL 
 const rProv = aplicarControles({ ...base, peso_bruto_kg: "2,070", tara_kg: "680", peso_neto_impreso_kg: "1,390", proveedor: "SAF - SOCIEDAD AGROVASPALMA S" }, { placaObligatoria: true, proveedoresOficiales: OFICIALES });
 igual("al leer el tiquete se guarda el nombre oficial", rProv.ok && rProv.datos.proveedor, "SOCIEDAD AGROVASPALMA S.A.S.");
 igual("los demás datos del tiquete no cambian", rProv.ok && [rProv.datos.numero, rProv.datos.neto_impreso_kg, rProv.datos.placa], ["402909", 1390, "TKL482"]);
+// Lectura reforzada (2026-12-11, Lukeoil): solo con duda en un vital; el 100 % se mantiene.
+const luke = { ...base, extractora: "Lukeoil", nit_extractora: null, numero_tiquete: "39994", fecha_entrada: "17-11-2026 06:58:06", peso_bruto_kg: "20.080", tara_kg: "8.690", peso_neto_impreso_kg: "11.390", placa: "AIG624", proveedor: "SOCIEDAD AGROVASPALMA SAS" };
+igual("sin dudas vitales: no hace segunda lectura", necesitaReforzada({ ...luke, campos_dudosos: ["placa"] as LecturaCruda["campos_dudosos"] }), false);
+igual("fecha dudosa: hace segunda lectura", necesitaReforzada({ ...luke, campos_dudosos: ["fecha_entrada"] as LecturaCruda["campos_dudosos"] }), true);
+igual("neto sin leer: hace segunda lectura", necesitaReforzada({ ...luke, peso_neto_impreso_kg: null }), true);
+igual("no es tiquete: no hace segunda lectura", necesitaReforzada({ ...luke, es_tiquete: false, peso_neto_impreso_kg: null }), false);
+const dudaFecha = { ...luke, campos_dudosos: ["fecha_entrada"] as LecturaCruda["campos_dudosos"] };
+const ref1 = combinarLecturas(dudaFecha, { ...luke, extractora: null, campos_dudosos: [] });
+igual("reforzada segura: confirma los vitales", [ref1.cruda.campos_dudosos, ref1.nota], [[], "Lectura reforzada: datos vitales confirmados"]);
+igual("se conserva la extractora de la primera lectura", ref1.cruda.extractora, "Lukeoil");
+const ref2 = combinarLecturas(dudaFecha, { ...luke, campos_dudosos: ["fecha_entrada"] as LecturaCruda["campos_dudosos"] });
+igual("reforzada también duda: sigue en revisión", [ref2.cruda.campos_dudosos, ref2.nota], [["fecha_entrada"], "Lectura reforzada: sigue dudoso fecha"]);
+const ref3 = combinarLecturas(dudaFecha, { ...luke, numero_tiquete: "39984", campos_dudosos: [] });
+igual("las dos seguras pero distinto N°: queda dudoso", ref3.cruda.campos_dudosos.includes("numero_tiquete"), true);
+igual("la nota muestra los dos valores", /«39994» o «39984»/.test(ref3.cruda.observaciones ?? ""), true);
+const ref4 = combinarLecturas(dudaFecha, { ...luke, es_tiquete: false });
+igual("reforzada no reconoce el tiquete: se deja la primera", ref4.cruda, dudaFecha);
+const rTiquete = aplicarControles(ref3.cruda, { placaObligatoria: true, ahora: new Date("2026-12-11T12:00:00-05:00") });
+igual("con N° distinto el tiquete pasa a «Revisar» (no se rechaza)", rTiquete.ok && rTiquete.dudosos.includes("número"), true);
 // Año cortado (2026-11-19, Oleoflores «19-noviembre-20 / 06:22:47»): solo con completarAnio.
 const hoy19 = new Date("2026-11-19T12:00:00-05:00");
 igual("Oleoflores: año cortado se completa", leerFechaTiquete("19-noviembre-20 / 06:22:47", { completarAnio: true, ahora: hoy19 })?.iso, "2026-11-19T06:22:47-05:00");
