@@ -16,11 +16,28 @@ export function luminancia(data: Uint8ClampedArray | Uint8Array, canales = 4): F
   return lum;
 }
 
-/** Varianza del laplaciano en la zona central: alta con letras nítidas, baja si está desenfocado. */
+/**
+ * Contraste normalizado (decisión del usuario 2026-12-11): el papel térmico desteñido (Lukeoil) tiene
+ * letras gris claro, y sus bordes salen suaves aunque la foto esté enfocada. Para MEDIR la nitidez se
+ * estira la luz de la zona central del 2 % más oscuro al 2 % más claro (a la IA le llega la foto
+ * original). Como el laplaciano es lineal, basta multiplicar la varianza por el factor al cuadrado.
+ * Tope ×3 para no agrandar el ruido de una superficie lisa. Ej.: Lukeoil N° 40757, nítido pero con
+ * luz de 93 a 198, pasa de 124 a ~730.
+ */
+export const CONTRASTE_MAX = 3;
+
+/** Varianza del laplaciano en la zona central (con contraste normalizado): alta con letras nítidas, baja si está desenfocado. */
 export function varianzaLaplaciano(lum: Float32Array, w: number, h: number): number {
   let suma = 0, suma2 = 0, cuenta = 0;
   const x0 = Math.max(1, Math.floor(w * 0.2)), x1 = Math.min(w - 1, Math.floor(w * 0.8));
   const y0 = Math.max(1, Math.floor(h * 0.2)), y1 = Math.min(h - 1, Math.floor(h * 0.8));
+  // Rango de luz de la zona central (percentiles 2 y 98) para normalizar el contraste.
+  const hist = new Uint32Array(256);
+  let n = 0;
+  for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) { hist[Math.max(0, Math.min(255, lum[y * w + x] | 0))]++; n++; }
+  let acum = 0, p2 = 0, p98 = 255;
+  for (let v = 0; v < 256; v++) { acum += hist[v]; if (acum < n * 0.02) p2 = v + 1; if (acum < n * 0.98) p98 = v + 1; }
+  const factor = Math.min(CONTRASTE_MAX, Math.max(1, 255 / Math.max(1, p98 - p2)));
   for (let y = y0; y < y1; y++) {
     for (let x = x0; x < x1; x++) {
       const i = y * w + x;
@@ -30,7 +47,7 @@ export function varianzaLaplaciano(lum: Float32Array, w: number, h: number): num
   }
   if (cuenta === 0) return 0;
   const media = suma / cuenta;
-  return suma2 / cuenta - media * media;
+  return (suma2 / cuenta - media * media) * factor * factor;
 }
 
 export const MENSAJE_BORROSA =

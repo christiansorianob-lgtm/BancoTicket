@@ -7,6 +7,7 @@ import { textoSaldo } from "../src/lib/saldo";
 import { sonParecidos } from "../src/lib/lectura/parecidos";
 import { estandarizarProveedor } from "../src/lib/lectura/proveedores";
 import { combinarLecturas, necesitaReforzada } from "../src/lib/lectura/reforzada";
+import { varianzaLaplaciano } from "../src/lib/camara/nitidez";
 import { armarCuenta } from "../src/lib/informes/movimientos";
 import { ajustarLectura, completarNit, completarPrecio, digitoVerificacion, fallasFactura, tipoReal, validarFactura } from "../src/lib/facturas/validar";
 import { comprobarFactura, TARIFAS_POR_TIPO_PREDETERMINADAS } from "../src/lib/facturas/comprobacion";
@@ -186,6 +187,18 @@ igual("nombre parecido pero distinto no se confunde", estandarizarProveedor("GL 
 const rProv = aplicarControles({ ...base, peso_bruto_kg: "2,070", tara_kg: "680", peso_neto_impreso_kg: "1,390", proveedor: "SAF - SOCIEDAD AGROVASPALMA S" }, { placaObligatoria: true, proveedoresOficiales: OFICIALES });
 igual("al leer el tiquete se guarda el nombre oficial", rProv.ok && rProv.datos.proveedor, "SOCIEDAD AGROVASPALMA S.A.S.");
 igual("los demás datos del tiquete no cambian", rProv.ok && [rProv.datos.numero, rProv.datos.neto_impreso_kg, rProv.datos.placa], ["402909", 1390, "TKL482"]);
+// Nitidez con contraste normalizado (2026-12-11): letras grises nítidas no son «borrosas».
+const patron = (claro: number, oscuro: number, borroso = false) => {
+  const w = 200, h = 200, lum = new Float32Array(w * h);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) lum[y * w + x] = (Math.floor(x / 4) + Math.floor(y / 4)) % 2 ? oscuro : claro;
+  if (!borroso) return lum;
+  const b = new Float32Array(w * h);
+  for (let y = 2; y < h - 2; y++) for (let x = 2; x < w - 2; x++) { let s = 0; for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) s += lum[(y + dy) * w + x + dx]; b[y * w + x] = s / 25; }
+  return b;
+};
+const vNegro = varianzaLaplaciano(patron(240, 20), 200, 200), vGris = varianzaLaplaciano(patron(200, 110), 200, 200), vBorroso = varianzaLaplaciano(patron(240, 20, true), 200, 200);
+igual("letras grises nítidas: nitidez parecida a letras negras (≥ 50 %)", vGris >= vNegro * 0.5, true);
+igual("foto borrosa sigue midiendo mucho menos que la nítida", vBorroso < vNegro * 0.25, true);
 // Lectura reforzada (2026-12-11, Lukeoil): solo con duda en un vital; el 100 % se mantiene.
 const luke = { ...base, extractora: "Lukeoil", nit_extractora: null, numero_tiquete: "39994", fecha_entrada: "17-11-2026 06:58:06", peso_bruto_kg: "20.080", tara_kg: "8.690", peso_neto_impreso_kg: "11.390", placa: "AIG624", proveedor: "SOCIEDAD AGROVASPALMA SAS" };
 igual("sin dudas vitales: no hace segunda lectura", necesitaReforzada({ ...luke, campos_dudosos: ["placa"] as LecturaCruda["campos_dudosos"] }), false);
