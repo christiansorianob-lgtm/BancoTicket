@@ -323,5 +323,12 @@ igual("sin núcleo antes (una sola palabra): no se acepta", estandarizarProveedo
 const rGap = aplicarControles({ ...base, peso_bruto_kg: "18210", tara_kg: "8850", peso_neto_impreso_kg: "9360", proveedor: "SOCIEDAD AGROVASPALMA GAP" }, { placaObligatoria: true, proveedoresOficiales: OFICIALES });
 igual("al leer: guarda el oficial y queda proveedor a Revisar con nota", rGap.ok && [rGap.datos.proveedor, rGap.dudosos.includes("proveedor"), rGap.notaProveedor], ["SOCIEDAD AGROVASPALMA S.A.S.", true, "Proveedor: terminación «GAP» leída como S.A.S. (se leyó «SOCIEDAD AGROVASPALMA GAP»)"]);
 igual("proveedor bien leído: sin nota ni Revisar", rProv.ok && [rProv.dudosos.includes("proveedor"), rProv.notaProveedor], [false, null]);
+// Nombre cortado (2026-12-12, Oleoflores: «SAF - INVERSIONES AGROPALNOR», 19 tiquetes).
+igual("«SAF - INVERSIONES AGROPALNOR» → oficial, sin aviso", estandarizarProveedor("SAF - INVERSIONES AGROPALNOR", OFICIALES), { nombre: "INVERSIONES AGROPALNORT S.A.S.", nuevo: false });
+igual("«INVERSIONES AGROPAL» (faltan 4 letras): no se acepta", estandarizarProveedor("INVERSIONES AGROPAL", OFICIALES).nuevo, true);
+igual("«GL PALMA» solo: no se acepta (falta mucho)", estandarizarProveedor("GL PALMA", OFICIALES).nuevo, true);
+igual("corte que encaja con dos oficiales: no se acepta", estandarizarProveedor("ALFA PALM", ["ALFA PALMA S.A.S.", "ALFA PALMS S.A.S."]).nuevo, true);
+const rCorte = aplicarControles({ ...base, peso_bruto_kg: "2,070", tara_kg: "680", peso_neto_impreso_kg: "1,390", proveedor: "SAF - INVERSIONES AGROPALNOR" }, { placaObligatoria: true, proveedoresOficiales: OFICIALES });
+igual("al leer el nombre cortado: oficial y sin Revisar", rCorte.ok && [rCorte.datos.proveedor, rCorte.dudosos.includes("proveedor"), rCorte.notaProveedor], ["INVERSIONES AGROPALNORT S.A.S.", false, null]);
 console.log(fallos ? `\n${fallos} prueba(s) fallaron` : "\nTodas las pruebas pasaron");
 process.exit(fallos ? 1 : 0);

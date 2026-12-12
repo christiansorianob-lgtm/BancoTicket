@@ -9,7 +9,13 @@
  *    AGROVASPALMA GAP» en vez de «SAS»): si el nombre leído es el núcleo oficial EXACTO más UNA sola
  *    palabra de hasta 3 letras, se toma el oficial, pero se avisa (`terminacion`) para que la
  *    administración lo revise.
+ *  - Nombre cortado (decisión del usuario 2026-12-12, Oleoflores imprime «INVERSIONES AGROPALNOR»):
+ *    si el leído es el COMIENZO exacto del núcleo de UN solo oficial y le faltan como mucho 3 letras,
+ *    se toma ese oficial sin marcar «Revisar» (es un corte fijo de la impresora, no una duda).
  */
+
+/** Letras que puede faltar al final de un nombre cortado. */
+const MAX_CORTE = 3;
 
 const PREFIJO = /^\s*(SAF|IND)\s*[-–—:]\s*/i;
 
@@ -36,6 +42,11 @@ export function coincidenciaProveedor(leido: string | null | undefined, oficiale
     const n = nucleo(clave(oficial));
     if (n && k.startsWith(n) && "SAS".startsWith(k.slice(n.length))) return { oficial, terminacion: null };
   }
+  const cortados = oficiales.filter((o) => {
+    const n = nucleo(clave(o));
+    return n.length > k.length && n.length - k.length <= MAX_CORTE && n.startsWith(k);
+  });
+  if (cortados.length === 1) return { oficial: cortados[0], terminacion: null };
   const palabras = limpio.split(" ");
   if (palabras.length < 2) return null;
   const ultima = palabras[palabras.length - 1];
