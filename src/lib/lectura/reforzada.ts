@@ -11,6 +11,7 @@
 import { interpretarFechaTiquete } from "@/lib/fechas";
 import { kilosDesdeTexto } from "@/lib/numeros";
 import type { LecturaCruda } from "./tipos";
+import { revisarRotulos } from "./rotulos";
 
 export type ConfigReforzada = { activa: boolean; extractoras: string[]; modelo: string };
 
@@ -30,7 +31,8 @@ function normal(c: LecturaCruda, v: Vital): string | null {
 /** ¿Hace falta la segunda lectura? Solo si es tiquete y algún vital quedó dudoso o sin leer. */
 export function necesitaReforzada(c: LecturaCruda | null): boolean {
   if (!c?.es_tiquete) return false;
-  return VITALES.some((v) => c.campos_dudosos.includes(v) || normal(c, v) == null);
+  // Un posible cruce de pesos (rótulos que no coinciden) también deja dudoso el peso neto.
+  return VITALES.some((v) => c.campos_dudosos.includes(v) || normal(c, v) == null) || revisarRotulos(c).cruce;
 }
 
 /** Une las dos lecturas: manda la reforzada, con las reglas de arriba para los vitales. */

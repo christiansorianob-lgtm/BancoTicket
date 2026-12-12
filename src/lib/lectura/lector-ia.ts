@@ -12,8 +12,9 @@ Devuelve los campos exactamente como están impresos (no conviertas unidades ni 
 Sinónimos de los campos:
 - Número de tiquete: "Entrada de materia prima No.", "Entrada de producto No.", "N° Tiquete", "Tiquete N°". No confundir con la cédula, la guía de transporte ni el NIT, salvo que la plantilla de la extractora indique otra cosa.
 - Peso bruto (camión con fruta, el mayor): "Peso entrada", "Peso bruto", primera fila de "Pesos (Kg)" o "Peso".
-- Tara (camión vacío, el menor): "Peso salida", "Tara", segunda fila de "Pesos (Kg)" o "Peso".
+- Tara (camión vacío; menor que el bruto, pero PUEDE SER MAYOR QUE EL NETO, es normal en motos y vehículos pequeños): "Peso salida", "Tara", segunda fila de "Pesos (Kg)" o "Peso".
 - Peso neto: "Peso neto", "Total kilos".
+Pesos: nunca los ordenes ni los asignes por tamaño. Cada número va con el rótulo que está en su MISMA fila, aunque la foto venga girada o el valor quede lejos del rótulo. En "rotulo_peso_bruto", "rotulo_tara" y "rotulo_peso_neto" copia el rótulo impreso junto al que leíste cada número.
 - Placa: "Placa vehículo", "Placa", "Vehículo".
 - Conductor: "Conductor" (puede venir vacío).
 - Proveedor: "Proveedor" (empresa o persona que vende la fruta, ej. "INVERSIONES AGROPALNORT S.A.S."). No confundir con la extractora ni con el conductor.

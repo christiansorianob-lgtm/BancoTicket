@@ -1,6 +1,7 @@
 import { fechaHora, leerFechaTiquete } from "@/lib/fechas";
 import { kilosDesdeTexto } from "@/lib/numeros";
 import { estandarizarProveedor } from "./proveedores";
+import { revisarRotulos } from "./rotulos";
 import type { Control, LecturaCruda, ResultadoLectura } from "./tipos";
 
 /** Antigüedad máxima de un tiquete para poder subirlo. */
@@ -95,10 +96,20 @@ export function aplicarControles(cruda: LecturaCruda, opciones: { placaObligator
   } else {
     add("Peso neto", true, `Peso neto ${netoImpreso.toLocaleString("es-CO")} kg`);
   }
+  // Cruce de pesos (tiquete 3163): cada peso debe venir de su rótulo. Si no, el neto queda dudoso.
+  const rotulos = revisarRotulos(cruda);
+  if (netoImpreso !== null && netoImpreso > 0 && rotulos.cruce) {
+    if (!vitalesDudosos.includes(VITALES.peso_neto_impreso_kg)) vitalesDudosos.push(VITALES.peso_neto_impreso_kg);
+    const c = controles.find((x) => x.nombre === "Peso neto");
+    if (c) c.dudoso = true;
+    controles.push({ nombre: "Rótulos de los pesos", ok: true, dudoso: true, mensaje: rotulos.nota! });
+  }
 
   // Filtro 2: los demás campos dudosos no detienen el tiquete; pasan marcados e informados para
   // que la administradora decida.
   const dudosos = new Set([...vitalesDudosos, ...[...dudososIA].filter((c) => OTROS[c]).map((c) => OTROS[c])]);
+  if (rotulos.cruce) dudosos.add(OTROS.tara_kg);
+  if (rotulos.brutoDudoso) dudosos.add(OTROS.peso_bruto_kg);
   // La resta bruto − tara es solo informativa (decisión del usuario): bruto y tara se toman como
   // se leen y nunca se dan por confirmados porque la resta cuadre. Si no da el neto impreso,
   // se marcan para que la administradora los revise.
@@ -152,7 +163,7 @@ export function aplicarControles(cruda: LecturaCruda, opciones: { placaObligator
     cruda,
     dudosos: [...dudosos],
     // Lo que explicó la IA de sus dudas en los datos vitales, para mostrárselo a la administradora.
-    notaIA: vitalesDudosos.length > 0 ? cruda.observaciones?.trim() || null : null,
+    notaIA: vitalesDudosos.length > 0 ? [cruda.observaciones?.trim(), rotulos.cruce ? rotulos.nota : null].filter(Boolean).join(" ") || null : null,
     notaFecha,
     datos: {
       numero,

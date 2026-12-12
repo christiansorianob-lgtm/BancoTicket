@@ -7,6 +7,7 @@ import { textoSaldo } from "../src/lib/saldo";
 import { sonParecidos } from "../src/lib/lectura/parecidos";
 import { estandarizarProveedor } from "../src/lib/lectura/proveedores";
 import { combinarLecturas, necesitaReforzada } from "../src/lib/lectura/reforzada";
+import { revisarRotulos } from "../src/lib/lectura/rotulos";
 import { varianzaLaplaciano } from "../src/lib/camara/nitidez";
 import { armarCuenta } from "../src/lib/informes/movimientos";
 import { ajustarLectura, completarNit, completarPrecio, digitoVerificacion, fallasFactura, tipoReal, validarFactura } from "../src/lib/facturas/validar";
@@ -162,7 +163,7 @@ igual("Oleoflores", interpretarFechaTiquete("14-octubre-2026 08:34:30"), "2026-1
 igual("Lukeoil", interpretarFechaTiquete("08-09-2026 13:27:50"), "2026-09-08T13:27:50-05:00");
 igual("fecha inválida", interpretarFechaTiquete("31/02/2026"), null);
 
-const base = { es_tiquete: true, numero_tiquete: "402909", fecha_entrada: "27 de julio de 2026", placa: "TKL-482", conductor: null, proveedor: "INVERSIONES AGROPALNORT S.A.S.", bascula: null, observaciones: null, extractora_impresa: "Babú Palm", nit_extractora: "901249632", extractora: "Babú Palm", campos_dudosos: [] as LecturaCruda["campos_dudosos"] };
+const base = { es_tiquete: true, numero_tiquete: "402909", fecha_entrada: "27 de julio de 2026", placa: "TKL-482", conductor: null, proveedor: "INVERSIONES AGROPALNORT S.A.S.", bascula: null, observaciones: null, extractora_impresa: "Babú Palm", nit_extractora: "901249632", extractora: "Babú Palm", rotulo_peso_bruto: "PESOS (Kg) - fila ENTRADA", rotulo_tara: "PESOS (Kg) - fila SALIDA", rotulo_peso_neto: "PESO NETO (Kg)", campos_dudosos: [] as LecturaCruda["campos_dudosos"] };
 // Proveedores oficiales (2026-11-25, migración 0038): todas las variantes guardadas hoy.
 // 0039: se quitó «CONSORCIO AGROPALMA» (era una mala lectura de un tiquete borroso).
 const OFICIALES = ["GL PALMA ASOCIADOS S.A.S.", "INVERSIONES AGROPALNORT S.A.S.", "OLEUM FOODS S.A.S.", "PALMALI ASOCIADOS S.A.S.", "SOCIEDAD AGROVASPALMA S.A.S."];
@@ -292,5 +293,24 @@ igual("parecidos: el mismo no", sonParecidos("16754", "16754"), false);
 const r7 = aplicarControles({ ...base, placa: "X1", peso_bruto_kg: "11630", tara_kg: "6640", peso_neto_impreso_kg: "4990" }, { placaObligatoria: true });
 igual("placa rara: pasa marcada", r7.ok && r7.dudosos, ["placa"]);
 
+// Cruce de pesos (2026-12-12, Palmali 3163: tara 590 y neto 550 leídos al revés). La resta cuadra igual.
+const p3163 = { ...base, extractora: "Palmali", numero_tiquete: "3163", fecha_entrada: "2026-12-05 10:30:14 AM", placa: "690ADW", proveedor: null, peso_bruto_kg: "1140", rotulo_peso_bruto: "Peso Entrada" };
+const bien = aplicarControles({ ...p3163, tara_kg: "590", rotulo_tara: "Peso Salida", peso_neto_impreso_kg: "550", rotulo_peso_neto: "Peso Neto" }, { placaObligatoria: true, ahora: new Date("2026-12-11T12:00:00Z") });
+igual("tara mayor que el neto, bien rotulada: no hay aviso de cruce", bien.ok && [bien.datos.tara_kg, bien.datos.neto_impreso_kg, bien.dudosos.includes("peso neto")], [590, 550, false]);
+const cruzado = aplicarControles({ ...p3163, tara_kg: "550", rotulo_tara: "Peso Neto", peso_neto_impreso_kg: "590", rotulo_peso_neto: "Peso Salida" }, { placaObligatoria: true, ahora: new Date("2026-12-11T12:00:00Z") });
+igual("pesos cruzados: el neto queda como dato vital dudoso (Revisar)", cruzado.ok && cruzado.dudosos.includes("peso neto"), true);
+igual("pesos cruzados: la nota explica el cruce", cruzado.ok && /Posible cruce de pesos/.test(cruzado.notaIA ?? ""), true);
+const sinRotulo = aplicarControles({ ...p3163, tara_kg: "590", rotulo_tara: "Peso Salida", peso_neto_impreso_kg: "550", rotulo_peso_neto: null }, { placaObligatoria: true, ahora: new Date("2026-12-11T12:00:00Z") });
+igual("sin rótulo del neto: también a Revisar", sinRotulo.ok && sinRotulo.dudosos.includes("peso neto"), true);
+igual("tara junto al rótulo del neto: cruce", revisarRotulos({ peso_bruto_kg: "1140", tara_kg: "550", peso_neto_impreso_kg: "590", rotulo_peso_bruto: "Peso Entrada", rotulo_tara: "Peso Neto", rotulo_peso_neto: "Peso Neto" }).cruce, true);
+for (const [ext, b, t, n] of [
+  ["Palmali / Agrovaspalma", "Peso Entrada :", "Peso Salida :", "Peso Neto :"],
+  ["Oleoflores", "PESO BRUTO", "TARA:", "TOTAL KILOS:"],
+  ["Lukeoil", "PESO BRUTO:", "TARA:", "PESO NETO:"],
+  ["Palnorte", "PESO - fila ENTRADA", "PESO - fila SALIDA", "PESO NETO (fila SALIDA)"],
+  ["Babú Palm", "PESOS (Kg) primera fila", "PESOS (Kg) segunda fila", "PESO NETO (Kg)"],
+]) igual(`rótulos reales de ${ext}: sin falsa alarma`, revisarRotulos({ peso_bruto_kg: "1", tara_kg: "1", peso_neto_impreso_kg: "1", rotulo_peso_bruto: b, rotulo_tara: t, rotulo_peso_neto: n }), { cruce: false, brutoDudoso: false, nota: null });
+igual("Lukeoil con cruce: hace segunda lectura", necesitaReforzada({ ...luke, rotulo_peso_neto: "TARA:" }), true);
+igual("Lukeoil con rótulos bien: no hace segunda lectura", necesitaReforzada({ ...luke, rotulo_peso_bruto: "PESO BRUTO:", rotulo_tara: "TARA:", rotulo_peso_neto: "PESO NETO:" }), false);
 console.log(fallos ? `\n${fallos} prueba(s) fallaron` : "\nTodas las pruebas pasaron");
 process.exit(fallos ? 1 : 0);
