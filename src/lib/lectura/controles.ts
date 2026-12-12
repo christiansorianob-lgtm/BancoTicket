@@ -135,7 +135,13 @@ export function aplicarControles(cruda: LecturaCruda, opciones: { placaObligator
   // configuracion.proveedores_oficiales (sin prefijos «SAF - »/«IND - » ni variaciones de puntos). Si no
   // está en la lista, se guarda como venga y se avisa. Si no se leyó, se marca; si la IA dudó de
   // alguna letra, ya viene en los dudosos.
-  const { nombre: proveedor, nuevo: proveedorNuevo } = estandarizarProveedor(cruda.proveedor, opciones.proveedoresOficiales ?? []);
+  const { nombre: proveedor, nuevo: proveedorNuevo, terminacion } = estandarizarProveedor(cruda.proveedor, opciones.proveedoresOficiales ?? []);
+  // Terminación mal impresa (Lukeoil, «GAP» por «SAS»): se guarda el oficial, pero a «Revisar».
+  const notaProveedor = terminacion ? `Proveedor: terminación «${terminacion}» leída como S.A.S. (se leyó «${cruda.proveedor?.trim()}»)` : null;
+  if (notaProveedor) {
+    dudosos.add(OTROS.proveedor);
+    controles.push({ nombre: "Proveedor", ok: true, dudoso: true, mensaje: `${notaProveedor}. La administración lo revisa.` });
+  }
   if (proveedorNuevo) {
     controles.push({ nombre: "Proveedor", ok: true, mensaje: `Proveedor nuevo (no está en la lista oficial): ${proveedor}. La administración lo revisa.` });
   }
@@ -165,6 +171,7 @@ export function aplicarControles(cruda: LecturaCruda, opciones: { placaObligator
     // Lo que explicó la IA de sus dudas en los datos vitales, para mostrárselo a la administradora.
     notaIA: vitalesDudosos.length > 0 ? [cruda.observaciones?.trim(), rotulos.cruce ? rotulos.nota : null].filter(Boolean).join(" ") || null : null,
     notaFecha,
+    notaProveedor,
     datos: {
       numero,
       fecha_entrada: fecha!,

@@ -312,5 +312,16 @@ for (const [ext, b, t, n] of [
 ]) igual(`rótulos reales de ${ext}: sin falsa alarma`, revisarRotulos({ peso_bruto_kg: "1", tara_kg: "1", peso_neto_impreso_kg: "1", rotulo_peso_bruto: b, rotulo_tara: t, rotulo_peso_neto: n }), { cruce: false, brutoDudoso: false, nota: null });
 igual("Lukeoil con cruce: hace segunda lectura", necesitaReforzada({ ...luke, rotulo_peso_neto: "TARA:" }), true);
 igual("Lukeoil con rótulos bien: no hace segunda lectura", necesitaReforzada({ ...luke, rotulo_peso_bruto: "PESO BRUTO:", rotulo_tara: "TARA:", rotulo_peso_neto: "PESO NETO:" }), false);
+// Terminación mal impresa (2026-12-12, Lukeoil 41331 y 41398: imprime mal la S, «SAS» sale «GAP»).
+igual("«SOCIEDAD AGROVASPALMA GAP» → oficial, avisando la terminación", estandarizarProveedor("SOCIEDAD AGROVASPALMA GAP", OFICIALES), { nombre: "SOCIEDAD AGROVASPALMA S.A.S.", nuevo: false, terminacion: "GAP" });
+igual("«PALMALI ASOCIADOS SA5» → oficial", estandarizarProveedor("PALMALI ASOCIADOS SA5", OFICIALES).nombre, "PALMALI ASOCIADOS S.A.S.");
+igual("«SOCIEDAD AGROVASPALMA S.A.S» sigue sin aviso", estandarizarProveedor("SOCIEDAD AGROVASPALMA S.A.S", OFICIALES), { nombre: "SOCIEDAD AGROVASPALMA S.A.S.", nuevo: false });
+igual("terminación de 4 letras: no se acepta", estandarizarProveedor("SOCIEDAD AGROVASPALMA GAPS", OFICIALES).nuevo, true);
+igual("dos palabras después del núcleo: no se acepta", estandarizarProveedor("GL PALMA ASOCIADOS DEL NORTE", OFICIALES).nuevo, true);
+igual("núcleo distinto con palabra corta: no se acepta", estandarizarProveedor("SOCIEDAD AGROVASFALMA GAP", OFICIALES).nuevo, true);
+igual("sin núcleo antes (una sola palabra): no se acepta", estandarizarProveedor("GAP", OFICIALES).nuevo, true);
+const rGap = aplicarControles({ ...base, peso_bruto_kg: "18210", tara_kg: "8850", peso_neto_impreso_kg: "9360", proveedor: "SOCIEDAD AGROVASPALMA GAP" }, { placaObligatoria: true, proveedoresOficiales: OFICIALES });
+igual("al leer: guarda el oficial y queda proveedor a Revisar con nota", rGap.ok && [rGap.datos.proveedor, rGap.dudosos.includes("proveedor"), rGap.notaProveedor], ["SOCIEDAD AGROVASPALMA S.A.S.", true, "Proveedor: terminación «GAP» leída como S.A.S. (se leyó «SOCIEDAD AGROVASPALMA GAP»)"]);
+igual("proveedor bien leído: sin nota ni Revisar", rProv.ok && [rProv.dudosos.includes("proveedor"), rProv.notaProveedor], [false, null]);
 console.log(fallos ? `\n${fallos} prueba(s) fallaron` : "\nTodas las pruebas pasaron");
 process.exit(fallos ? 1 : 0);

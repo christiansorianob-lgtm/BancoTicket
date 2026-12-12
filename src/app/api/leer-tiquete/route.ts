@@ -169,6 +169,6 @@ export async function POST(request: Request) {
     dudosos: resultado.dudosos,
     extractora: ext,
     posiblesDuplicados: parecidos ?? [],
-    token: firmar({ ...base, tipo: "lectura", extractora_id: ext.id, datos: resultado.datos, dudosos: resultado.dudosos, notaIA: resultado.notaIA, notaFecha: resultado.notaFecha ?? null, notaReforzada }),
+    token: firmar({ ...base, tipo: "lectura", extractora_id: ext.id, datos: resultado.datos, dudosos: resultado.dudosos, notaIA: resultado.notaIA, notaFecha: resultado.notaFecha ?? null, notaReforzada, notaProveedor: resultado.notaProveedor ?? null }),
   });
 }

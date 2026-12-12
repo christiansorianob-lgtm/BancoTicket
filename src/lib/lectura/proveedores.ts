@@ -5,6 +5,10 @@
  *  - Quita los prefijos «SAF - » e «IND - » (Oleoflores los antepone).
  *  - Compara solo letras y números, sin tildes ni mayúsculas, y con la terminación de la sociedad
  *    cortada o no («S.A.S», «S.A.S.», «SAS», «S»: Oleoflores corta el final del nombre).
+ *  - Terminación mal impresa (decisión del usuario 2026-12-12, Lukeoil imprime mal la S: «SOCIEDAD
+ *    AGROVASPALMA GAP» en vez de «SAS»): si el nombre leído es el núcleo oficial EXACTO más UNA sola
+ *    palabra de hasta 3 letras, se toma el oficial, pero se avisa (`terminacion`) para que la
+ *    administración lo revise.
  */
 
 const PREFIJO = /^\s*(SAF|IND)\s*[-–—:]\s*/i;
@@ -19,24 +23,43 @@ const nucleo = (k: string) => k.replace(/(SAS|SA)$/, "");
 export const sinPrefijo = (t: string) => t.replace(PREFIJO, "").trim().replace(/\s+/g, " ");
 
 /**
- * Nombre oficial que corresponde al leído, o null si no coincide con ninguno. Coincide si, sin
- * prefijo, tiene el mismo núcleo y lo que sigue es parte de «SAS» (completa, cortada o ausente).
+ * Oficial que corresponde al leído, o null. Coincide si, sin prefijo, tiene el mismo núcleo y lo que
+ * sigue es parte de «SAS» (completa, cortada o ausente). Si no, se acepta una terminación mal impresa
+ * (una sola palabra de hasta 3 letras después del núcleo exacto) y se devuelve en `terminacion`.
  */
-export function proveedorOficial(leido: string | null | undefined, oficiales: readonly string[]): string | null {
+export function coincidenciaProveedor(leido: string | null | undefined, oficiales: readonly string[]): { oficial: string; terminacion: string | null } | null {
   if (!leido) return null;
-  const k = clave(sinPrefijo(leido));
+  const limpio = sinPrefijo(leido);
+  const k = clave(limpio);
   if (!k) return null;
   for (const oficial of oficiales) {
     const n = nucleo(clave(oficial));
-    if (n && k.startsWith(n) && "SAS".startsWith(k.slice(n.length))) return oficial;
+    if (n && k.startsWith(n) && "SAS".startsWith(k.slice(n.length))) return { oficial, terminacion: null };
+  }
+  const palabras = limpio.split(" ");
+  if (palabras.length < 2) return null;
+  const ultima = palabras[palabras.length - 1];
+  const kUltima = clave(ultima);
+  const kResto = clave(palabras.slice(0, -1).join(" "));
+  if (kUltima.length < 1 || kUltima.length > 3 || !kResto) return null;
+  for (const oficial of oficiales) {
+    if (kResto === nucleo(clave(oficial))) return { oficial, terminacion: ultima };
   }
   return null;
 }
 
-/** Lo que se guarda: el nombre oficial si coincide; si no, el leído sin prefijo. `nuevo` = no está en la lista. */
-export function estandarizarProveedor(leido: string | null | undefined, oficiales: readonly string[]): { nombre: string | null; nuevo: boolean } {
+export function proveedorOficial(leido: string | null | undefined, oficiales: readonly string[]): string | null {
+  return coincidenciaProveedor(leido, oficiales)?.oficial ?? null;
+}
+
+/**
+ * Lo que se guarda: el nombre oficial si coincide; si no, el leído sin prefijo. `nuevo` = no está en
+ * la lista. `terminacion`: la terminación mal impresa que se tomó como «S.A.S.» (para avisar).
+ */
+export function estandarizarProveedor(leido: string | null | undefined, oficiales: readonly string[]): { nombre: string | null; nuevo: boolean; terminacion?: string } {
   const limpio = leido ? sinPrefijo(leido) : "";
   if (!limpio) return { nombre: null, nuevo: false };
-  const oficial = proveedorOficial(limpio, oficiales);
-  return oficial ? { nombre: oficial, nuevo: false } : { nombre: limpio, nuevo: oficiales.length > 0 };
+  const c = coincidenciaProveedor(limpio, oficiales);
+  if (!c) return { nombre: limpio, nuevo: oficiales.length > 0 };
+  return c.terminacion ? { nombre: c.oficial, nuevo: false, terminacion: c.terminacion } : { nombre: c.oficial, nuevo: false };
 }
