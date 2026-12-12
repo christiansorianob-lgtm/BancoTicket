@@ -11,15 +11,16 @@ const n = (x: number) => x.toLocaleString("es-CO");
  * tiquetes que muestra la lista con TODOS sus filtros (fechas, extractora, comprador, proveedor, N° de
  * tiquete) y el check «Solo sin precio» del filtro: marcado, solo a los sin precio; desmarcado, a todos
  * los que se ven, y advierte en rojo cuántos ya tenían precio. El aviso Sí / No dice el número exacto.
+ * Desde el 2026-12-12 el check viene desmarcado y este recuadro siempre abierto (decisión del usuario).
  */
-export function PrecioBloque({ filtros, soloSinPrecio, sinPrecio, conPrecio, abierto }: {
+export function PrecioBloque({ filtros, soloSinPrecio, sinPrecio, conPrecio }: {
   filtros: { desde: string; hasta: string; extractora: string; comprador: string; proveedor: string; numero: string };
-  soloSinPrecio: boolean; sinPrecio: number; conPrecio: number; abierto: boolean;
+  soloSinPrecio: boolean; sinPrecio: number; conPrecio: number;
 }) {
   const total = soloSinPrecio ? sinPrecio : sinPrecio + conPrecio;
   const cambia = !soloSinPrecio && conPrecio > 0;
   return (
-    <details className="tarjeta" open={abierto}>
+    <details className="tarjeta" open>
       <summary className="cursor-pointer font-bold text-profundo">Asignar precio en bloque a los tiquetes de este filtro</summary>
       <p className="mt-2 text-sm text-suave">
         Se aplica a los <b className="text-texto">{n(total)}</b> tiquete(s) que muestra el filtro (todas las páginas, no solo esta)
@@ -28,7 +29,7 @@ export function PrecioBloque({ filtros, soloSinPrecio, sinPrecio, conPrecio, abi
       {cambia && (
         <p className="mt-2 flex items-start gap-2 rounded-lg border-2 border-error bg-error-suave p-2 text-sm font-bold text-error" role="alert">
           <AlertTriangle className="mt-0.5 size-5 shrink-0" aria-hidden />
-          El filtro «Solo sin precio» está desmarcado: también se cambiará el precio de {n(conPrecio)} tiquete(s) que ya lo tienen.
+          Atención: {n(conPrecio)} tiquete(s) de este filtro ya tienen precio y también se les cambiará. Revíselos antes de aplicar; si solo quiere los que no tienen precio, marque «Solo sin precio» y pulse Filtrar.
         </p>
       )}
       {total === 0 ? <p className="mt-3 text-sm font-semibold text-suave">No hay tiquetes para asignar precio con este filtro.</p> : (

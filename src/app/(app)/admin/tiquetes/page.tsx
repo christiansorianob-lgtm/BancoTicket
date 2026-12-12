@@ -22,9 +22,11 @@ export default async function TiquetesAdmin({ searchParams }: PageProps<"/admin/
   const f = {
     desde: texto(sp.desde), hasta: texto(sp.hasta), extractora: texto(sp.extractora),
     comprador: texto(sp.comprador), numero: texto(sp.numero).trim(), proveedor: texto(sp.proveedor),
-    // «Solo sin precio» viene MARCADO por defecto (decisión del usuario 2026-11-25). El formulario envía
-    // `filtrado=1`: así se distingue «lo desmarcó» de «acaba de entrar».
-    sinPrecio: texto(sp.filtrado) === "1" ? texto(sp.sin_precio) === "1" : true, estado: texto(sp.estado) || "vigente",
+    // «Solo sin precio» viene DESMARCADO por defecto (decisión del usuario 2026-12-12; antes, desde el
+    // 2026-11-25, venía marcado): el filtro muestra todos y el precio en bloque se aplica a todos los que
+    // se ven, advirtiendo en rojo cuántos ya tenían precio. Solo se marca si se pide (sin_precio=1, p. ej.
+    // los accesos «Aprobados sin precio»).
+    sinPrecio: texto(sp.sin_precio) === "1", estado: texto(sp.estado) || "vigente",
   };
   const pagina = paginaDesde(leerParametros(sp));
   const supabase = await supabaseServidor();
@@ -159,7 +161,7 @@ export default async function TiquetesAdmin({ searchParams }: PageProps<"/admin/
       {/* «Lo que ve es lo que se cambia» (2026-12-09): el precio en bloque usa todos los filtros de la lista. */}
       {f.estado === "vigente" && (
         <PrecioBloque filtros={{ desde: f.desde, hasta: f.hasta, extractora: f.extractora, comprador: f.comprador, proveedor: f.proveedor, numero }}
-          soloSinPrecio={f.sinPrecio} sinPrecio={precios.sinPrecio} conPrecio={precios.conPrecio} abierto={f.sinPrecio} />
+          soloSinPrecio={f.sinPrecio} sinPrecio={precios.sinPrecio} conPrecio={precios.conPrecio} />
       )}
 
       <p className="text-sm text-suave">{total.toLocaleString("es-CO")} tiquete(s) en el filtro · {formatoToneladas(suma.toneladas)} · {formatoPesos(suma.valor)}</p>
