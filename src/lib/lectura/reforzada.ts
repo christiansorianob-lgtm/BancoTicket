@@ -49,7 +49,7 @@ export function combinarLecturas(primera: LecturaCruda, reforzada: LecturaCruda)
       distintos.push(`${NOMBRE[v]}: «${primera[v]}» o «${reforzada[v]}»`);
     }
   }
-  const observaciones = [reforzada.observaciones, distintos.length ? `Las dos lecturas no coinciden en ${distintos.join("; ")}` : null].filter(Boolean).join(". ") || null;
+  const observaciones = [reforzada.observaciones, distintos.length ? `Las dos lecturas no coinciden en ${distintos.join("; ")}` : null].filter(Boolean).join(". ");
   const cruda: LecturaCruda = {
     ...reforzada,
     // La extractora ya se identificó con la primera lectura.

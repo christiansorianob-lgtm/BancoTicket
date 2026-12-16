@@ -16,7 +16,8 @@ export const LecturaCruda = z.object({
   conductor: z.string().nullable(),
   proveedor: z.string().nullable().describe("Proveedor impreso (quien vende la fruta), tal como aparece"),
   bascula: z.string().nullable(),
-  observaciones: z.string().nullable().describe("Problemas de lectura: borroso, tapado por sello, girado, etc."),
+  // Sin .nullable(): la API admite como máximo 16 campos opcionales (null) en el esquema.
+  observaciones: z.string().describe("Problemas de lectura: borroso, tapado por sello, girado, etc.; vacío (\"\") si no hay"),
   extractora_impresa: z.string().nullable().describe("Nombre de la extractora (empresa que pesa) según el logo o el encabezado del tiquete"),
   nit_extractora: z.string().nullable().describe("NIT de la extractora tal como está impreso (no el del proveedor); null si no aparece"),
   extractora: z.string().nullable().describe("Nombre EXACTO, tal como aparece en la lista de extractoras registradas, de la extractora que emitió el tiquete; null si no es ninguna de la lista"),

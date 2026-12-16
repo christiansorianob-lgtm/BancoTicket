@@ -258,6 +258,7 @@ Todo lo pedido hasta el 2026-12-16 está **hecho y desplegado**. Seguimiento (so
 
 - **~25-dic-2026:** comparar los pendientes de Lukeoil en «Revisar» con la línea base (54 de 56 antes de la lectura reforzada) y el costo de las lecturas reforzadas; el usuario decide si la mantiene.
 - **Próximos días:** contar cuántos tiquetes nuevos quedan en «Revisar» por «Posible cruce de pesos» (rótulos) y si alguno es falsa alarma.
+- **Esquema de lectura:** la API admite como máximo **16 campos opcionales** (null) en `LecturaCruda`; hoy hay 16 (la prueba lo vigila). Para agregar uno, quitar o volver obligatorio otro.
 - **Primer tiquete de Oleoflores con doble pesaje:** confirmar que llega con el chip y Total kilos como neto (no se pudo probar sin la clave de IA).
 - Tiquetes viejos de Oleoflores con posible doble pesaje cobrado con el Peso neto: solo se ven en la foto; revisar aparte si el usuario lo pide.
 - Tiquetes 40757 y 40095 de Lukeoil (rechazados por «foto borrosa» antes del cambio de nitidez): resubir.

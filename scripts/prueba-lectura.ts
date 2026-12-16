@@ -2,7 +2,7 @@
 import { kilosDesdeTexto, montoDesdeTexto } from "../src/lib/numeros";
 import { antiguedad, interpretarFechaTiquete, leerFechaTiquete } from "../src/lib/fechas";
 import { aplicarControles } from "../src/lib/lectura/controles";
-import type { LecturaCruda } from "../src/lib/lectura/tipos";
+import { LecturaCruda } from "../src/lib/lectura/tipos";
 import { textoSaldo } from "../src/lib/saldo";
 import { sonParecidos } from "../src/lib/lectura/parecidos";
 import { estandarizarProveedor } from "../src/lib/lectura/proveedores";
@@ -163,7 +163,7 @@ igual("Oleoflores", interpretarFechaTiquete("14-octubre-2026 08:34:30"), "2026-1
 igual("Lukeoil", interpretarFechaTiquete("08-09-2026 13:27:50"), "2026-09-08T13:27:50-05:00");
 igual("fecha inválida", interpretarFechaTiquete("31/02/2026"), null);
 
-const base = { es_tiquete: true, numero_tiquete: "402909", fecha_entrada: "27 de julio de 2026", placa: "TKL-482", conductor: null, proveedor: "INVERSIONES AGROPALNORT S.A.S.", bascula: null, observaciones: null, extractora_impresa: "Babú Palm", nit_extractora: "901249632", extractora: "Babú Palm", rotulo_peso_bruto: "PESOS (Kg) - fila ENTRADA", rotulo_tara: "PESOS (Kg) - fila SALIDA", rotulo_peso_neto: "PESO NETO (Kg)", total_kilos_kg: null, campos_dudosos: [] as LecturaCruda["campos_dudosos"] };
+const base = { es_tiquete: true, numero_tiquete: "402909", fecha_entrada: "27 de julio de 2026", placa: "TKL-482", conductor: null, proveedor: "INVERSIONES AGROPALNORT S.A.S.", bascula: null, observaciones: "", extractora_impresa: "Babú Palm", nit_extractora: "901249632", extractora: "Babú Palm", rotulo_peso_bruto: "PESOS (Kg) - fila ENTRADA", rotulo_tara: "PESOS (Kg) - fila SALIDA", rotulo_peso_neto: "PESO NETO (Kg)", total_kilos_kg: null, campos_dudosos: [] as LecturaCruda["campos_dudosos"] };
 // Proveedores oficiales (2026-11-25, migración 0038): todas las variantes guardadas hoy.
 // 0039: se quitó «CONSORCIO AGROPALMA» (era una mala lectura de un tiquete borroso).
 const OFICIALES = ["GL PALMA ASOCIADOS S.A.S.", "INVERSIONES AGROPALNORT S.A.S.", "OLEUM FOODS S.A.S.", "PALMALI ASOCIADOS S.A.S.", "SOCIEDAD AGROVASPALMA S.A.S."];
@@ -345,5 +345,9 @@ const otraExt = aplicarControles({ ...oleDP, peso_neto_impreso_kg: "6.960", tota
 igual("extractora sin doble pesaje configurado: no cambia el neto", otraExt.ok && [otraExt.datos.neto_impreso_kg, otraExt.notaDoblePesaje], [6960, null]);
 const dudaTotal = aplicarControles({ ...oleDP, peso_neto_impreso_kg: "6.960", total_kilos_kg: "6.960", campos_dudosos: ["total_kilos_kg"] as LecturaCruda["campos_dudosos"] }, opOle);
 igual("Total kilos dudoso en Oleoflores: a Revisar", dudaTotal.ok && dudaTotal.dudosos.includes("peso neto"), true);
+// La API de Claude rechaza el esquema si tiene más de 16 campos que admiten null (2026-12-16: con 17
+// falló toda lectura). Contar aquí evita volver a desplegar un esquema que la API no acepta.
+const opcionales = Object.values(LecturaCruda.shape).filter((c) => c.safeParse(null).success).length;
+igual("esquema de lectura: como máximo 16 campos opcionales (límite de la API)", opcionales <= 16, true);
 console.log(fallos ? `\n${fallos} prueba(s) fallaron` : "\nTodas las pruebas pasaron");
 process.exit(fallos ? 1 : 0);
