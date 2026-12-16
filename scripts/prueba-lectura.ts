@@ -163,7 +163,7 @@ igual("Oleoflores", interpretarFechaTiquete("14-octubre-2026 08:34:30"), "2026-1
 igual("Lukeoil", interpretarFechaTiquete("08-09-2026 13:27:50"), "2026-09-08T13:27:50-05:00");
 igual("fecha inválida", interpretarFechaTiquete("31/02/2026"), null);
 
-const base = { es_tiquete: true, numero_tiquete: "402909", fecha_entrada: "27 de julio de 2026", placa: "TKL-482", conductor: null, proveedor: "INVERSIONES AGROPALNORT S.A.S.", bascula: null, observaciones: null, extractora_impresa: "Babú Palm", nit_extractora: "901249632", extractora: "Babú Palm", rotulo_peso_bruto: "PESOS (Kg) - fila ENTRADA", rotulo_tara: "PESOS (Kg) - fila SALIDA", rotulo_peso_neto: "PESO NETO (Kg)", campos_dudosos: [] as LecturaCruda["campos_dudosos"] };
+const base = { es_tiquete: true, numero_tiquete: "402909", fecha_entrada: "27 de julio de 2026", placa: "TKL-482", conductor: null, proveedor: "INVERSIONES AGROPALNORT S.A.S.", bascula: null, observaciones: null, extractora_impresa: "Babú Palm", nit_extractora: "901249632", extractora: "Babú Palm", rotulo_peso_bruto: "PESOS (Kg) - fila ENTRADA", rotulo_tara: "PESOS (Kg) - fila SALIDA", rotulo_peso_neto: "PESO NETO (Kg)", total_kilos_kg: null, campos_dudosos: [] as LecturaCruda["campos_dudosos"] };
 // Proveedores oficiales (2026-11-25, migración 0038): todas las variantes guardadas hoy.
 // 0039: se quitó «CONSORCIO AGROPALMA» (era una mala lectura de un tiquete borroso).
 const OFICIALES = ["GL PALMA ASOCIADOS S.A.S.", "INVERSIONES AGROPALNORT S.A.S.", "OLEUM FOODS S.A.S.", "PALMALI ASOCIADOS S.A.S.", "SOCIEDAD AGROVASPALMA S.A.S."];
@@ -330,5 +330,20 @@ igual("«GL PALMA» solo: no se acepta (falta mucho)", estandarizarProveedor("GL
 igual("corte que encaja con dos oficiales: no se acepta", estandarizarProveedor("ALFA PALM", ["ALFA PALMA S.A.S.", "ALFA PALMS S.A.S."]).nuevo, true);
 const rCorte = aplicarControles({ ...base, peso_bruto_kg: "2,070", tara_kg: "680", peso_neto_impreso_kg: "1,390", proveedor: "SAF - INVERSIONES AGROPALNOR" }, { placaObligatoria: true, proveedoresOficiales: OFICIALES });
 igual("al leer el nombre cortado: oficial y sin Revisar", rCorte.ok && [rCorte.datos.proveedor, rCorte.dudosos.includes("proveedor"), rCorte.notaProveedor], ["INVERSIONES AGROPALNORT S.A.S.", false, null]);
+// Doble pesaje (2026-12-16, Oleoflores N° 1000076454: Peso neto 6.960, Total kilos 2.960 → se cobra 2.960).
+const oleDP = { ...base, extractora: "Oleoflores", numero_tiquete: "1000076454", fecha_entrada: "07-diciembre-2026", placa: "CA54AY7V", proveedor: "SAF - SOCIEDAD AGROVASPALMA S", peso_bruto_kg: "11.450", tara_kg: "4.490", rotulo_peso_bruto: "PESO BRUTO", rotulo_tara: "TARA:", rotulo_peso_neto: "PESO NETO:" };
+const opOle = { placaObligatoria: false, doblePesaje: true, ahora: new Date("2026-12-16T12:00:00Z") };
+const dp = aplicarControles({ ...oleDP, peso_neto_impreso_kg: "6.960", total_kilos_kg: "2.960" }, opOle);
+igual("doble pesaje: se cobra Total kilos", dp.ok && dp.datos.neto_impreso_kg, 2960);
+igual("doble pesaje: bruto y tara como están impresos", dp.ok && [dp.datos.peso_bruto_kg, dp.datos.tara_kg], [11450, 4490]);
+igual("doble pesaje: va a Revisar (peso neto vital dudoso)", dp.ok && dp.dudosos.includes("peso neto"), true);
+igual("doble pesaje: aviso para la administradora", dp.ok && /Doble pesaje: Peso neto 6\.960 kg y Total kilos 2\.960 kg/.test(dp.notaDoblePesaje ?? ""), true);
+igual("doble pesaje: la resta (6.960) cuadra con el Peso neto impreso, sin aviso de bruto/tara", dp.ok && [dp.dudosos.includes("peso bruto"), dp.dudosos.includes("tara")], [false, false]);
+const igualesOle = aplicarControles({ ...oleDP, peso_neto_impreso_kg: "6.960", total_kilos_kg: "6.960" }, opOle);
+igual("Oleoflores con Peso neto = Total kilos: normal, sin Revisar", igualesOle.ok && [igualesOle.datos.neto_impreso_kg, igualesOle.dudosos.includes("peso neto"), igualesOle.notaDoblePesaje], [6960, false, null]);
+const otraExt = aplicarControles({ ...oleDP, peso_neto_impreso_kg: "6.960", total_kilos_kg: "2.960" }, { ...opOle, doblePesaje: false });
+igual("extractora sin doble pesaje configurado: no cambia el neto", otraExt.ok && [otraExt.datos.neto_impreso_kg, otraExt.notaDoblePesaje], [6960, null]);
+const dudaTotal = aplicarControles({ ...oleDP, peso_neto_impreso_kg: "6.960", total_kilos_kg: "6.960", campos_dudosos: ["total_kilos_kg"] as LecturaCruda["campos_dudosos"] }, opOle);
+igual("Total kilos dudoso en Oleoflores: a Revisar", dudaTotal.ok && dudaTotal.dudosos.includes("peso neto"), true);
 console.log(fallos ? `\n${fallos} prueba(s) fallaron` : "\nTodas las pruebas pasaron");
 process.exit(fallos ? 1 : 0);

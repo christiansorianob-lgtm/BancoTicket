@@ -10,6 +10,7 @@ export const LecturaCruda = z.object({
   peso_neto_impreso_kg: z.string().nullable().describe("Peso neto impreso, si existe"),
   rotulo_peso_bruto: z.string().nullable().describe("Rótulo impreso junto al que está el peso bruto (ej. \"Peso Entrada\"); si no tiene rótulo propio, columna y fila (ej. \"PESOS (Kg) - fila ENTRADA\")"),
   rotulo_tara: z.string().nullable().describe("Rótulo impreso junto al que está la tara (ej. \"Peso Salida\", \"TARA\"); si no tiene rótulo propio, columna y fila"),
+  total_kilos_kg: z.string().nullable().describe("Valor del rótulo \"TOTAL KILOS\" tal como aparece impreso, aunque sea igual al peso neto; null si el tiquete no tiene ese rótulo"),
   rotulo_peso_neto: z.string().nullable().describe("Rótulo impreso junto al que está el peso neto (ej. \"Peso Neto\", \"Total kilos\")"),
   placa: z.string().nullable(),
   conductor: z.string().nullable(),
@@ -20,7 +21,7 @@ export const LecturaCruda = z.object({
   nit_extractora: z.string().nullable().describe("NIT de la extractora tal como está impreso (no el del proveedor); null si no aparece"),
   extractora: z.string().nullable().describe("Nombre EXACTO, tal como aparece en la lista de extractoras registradas, de la extractora que emitió el tiquete; null si no es ninguna de la lista"),
   campos_dudosos: z
-    .array(z.enum(["numero_tiquete", "fecha_entrada", "peso_bruto_kg", "tara_kg", "peso_neto_impreso_kg", "placa", "proveedor", "conductor", "bascula"]))
+    .array(z.enum(["numero_tiquete", "fecha_entrada", "peso_bruto_kg", "tara_kg", "peso_neto_impreso_kg", "total_kilos_kg", "placa", "proveedor", "conductor", "bascula"]))
     .describe("Campos que no se leyeron con total certeza (cualquier carácter dudoso). Vacío solo si todo es 100 % seguro."),
 });
 export type LecturaCruda = z.infer<typeof LecturaCruda>;
@@ -42,7 +43,7 @@ export type DatosTiquete = {
 export type Control = { nombre: string; ok: boolean; mensaje: string; dudoso?: boolean };
 
 export type ResultadoLectura =
-  | { ok: true; datos: DatosTiquete; controles: Control[]; cruda: LecturaCruda; dudosos: string[]; notaIA: string | null; notaFecha?: string | null; notaProveedor?: string | null }
+  | { ok: true; datos: DatosTiquete; controles: Control[]; cruda: LecturaCruda; dudosos: string[]; notaIA: string | null; notaFecha?: string | null; notaProveedor?: string | null; notaDoblePesaje?: string | null }
   | { ok: false; motivo: string; controles: Control[]; cruda: LecturaCruda | null; fueraDePeriodo?: boolean };
 
 /** Extractora con todo lo que se aprendió de ella, para que la IA la reconozca y la lea. */

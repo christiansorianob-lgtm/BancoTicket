@@ -119,6 +119,7 @@ export async function POST(request: Request) {
     ? aplicarControles(cruda, {
       placaObligatoria: config.placa_obligatoria,
       completarAnio: !!extractora && (config.extractoras_anio_incompleto ?? []).includes(extractora.id),
+      doblePesaje: !!extractora && (config.extractoras_doble_pesaje ?? []).includes(extractora.id),
       proveedoresOficiales: Array.isArray(config.proveedores_oficiales) ? config.proveedores_oficiales : [],
     })
     : { ok: false as const, motivo: motivoFallo, controles: [], cruda: null };
@@ -169,6 +170,6 @@ export async function POST(request: Request) {
     dudosos: resultado.dudosos,
     extractora: ext,
     posiblesDuplicados: parecidos ?? [],
-    token: firmar({ ...base, tipo: "lectura", extractora_id: ext.id, datos: resultado.datos, dudosos: resultado.dudosos, notaIA: resultado.notaIA, notaFecha: resultado.notaFecha ?? null, notaReforzada, notaProveedor: resultado.notaProveedor ?? null }),
+    token: firmar({ ...base, tipo: "lectura", extractora_id: ext.id, datos: resultado.datos, dudosos: resultado.dudosos, notaIA: resultado.notaIA, notaFecha: resultado.notaFecha ?? null, notaReforzada, notaProveedor: resultado.notaProveedor ?? null, notaDoblePesaje: resultado.notaDoblePesaje ?? null }),
   });
 }

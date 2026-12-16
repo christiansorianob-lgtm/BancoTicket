@@ -22,6 +22,8 @@ export type Configuracion = {
   proveedores_oficiales: string[];
   /** Lectura reforzada (migración 0042): segunda lectura con un modelo más fuerte si dudó de un vital. */
   lectura_reforzada: { activa: boolean; extractoras: string[]; modelo: string };
+  /** Extractoras (id) con doble pesaje: si Peso neto ≠ Total kilos se cobra Total kilos y va a «Revisar» (migración 0044). */
+  extractoras_doble_pesaje: string[];
 };
 
 const PREDETERMINADA: Configuracion = {
@@ -37,6 +39,7 @@ const PREDETERMINADA: Configuracion = {
   extractoras_anio_incompleto: [],
   proveedores_oficiales: [],
   lectura_reforzada: { activa: false, extractoras: [], modelo: "claude-sonnet-5-5" },
+  extractoras_doble_pesaje: [],
 };
 
 /** Valores pendientes de decisión: viven en la tabla `configuracion`. */

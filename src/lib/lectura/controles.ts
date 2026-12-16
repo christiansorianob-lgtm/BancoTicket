@@ -32,7 +32,7 @@ export function normalizarPlaca(p: string | null | undefined) {
  * Valida y normaliza la lectura. Bruto = mayor de los dos pesos y tara = menor,
  * así no importa cómo los rotule cada extractora.
  */
-export function aplicarControles(cruda: LecturaCruda, opciones: { placaObligatoria: boolean; completarAnio?: boolean; ahora?: Date; proveedoresOficiales?: readonly string[] }): ResultadoLectura {
+export function aplicarControles(cruda: LecturaCruda, opciones: { placaObligatoria: boolean; completarAnio?: boolean; ahora?: Date; proveedoresOficiales?: readonly string[]; doblePesaje?: boolean }): ResultadoLectura {
   const controles: Control[] = [];
   const add = (nombre: string, ok: boolean, mensaje: string) => controles.push({ nombre, ok, mensaje });
 
@@ -95,6 +95,24 @@ export function aplicarControles(cruda: LecturaCruda, opciones: { placaObligator
     controles.push({ nombre: "Peso neto", ok: true, dudoso: true, mensaje: `Peso neto ${netoImpreso.toLocaleString("es-CO")} kg (no 100 % seguro)` });
   } else {
     add("Peso neto", true, `Peso neto ${netoImpreso.toLocaleString("es-CO")} kg`);
+  }
+  // Doble pesaje (decisión del usuario 2026-12-16, configuracion.extractoras_doble_pesaje, hoy Oleoflores):
+  // si «Total kilos» es distinto del «Peso neto», se cobra TOTAL KILOS. Nunca automático: el tiquete va a
+  // «Revisar» (peso neto como vital dudoso) con el aviso para que la administradora lo confirme con la foto.
+  const totalKilos = kilosDesdeTexto(cruda.total_kilos_kg ?? null);
+  const doblePesaje = !!opciones.doblePesaje && netoImpreso !== null && netoImpreso > 0 && totalKilos !== null && totalKilos > 0 && totalKilos !== netoImpreso;
+  const netoCobrado = doblePesaje ? totalKilos! : netoImpreso;
+  const notaDoblePesaje = doblePesaje
+    ? `Doble pesaje: Peso neto ${netoImpreso!.toLocaleString("es-CO")} kg y Total kilos ${totalKilos!.toLocaleString("es-CO")} kg son distintos; se cobra Total kilos (${totalKilos!.toLocaleString("es-CO")} kg). Verifíquelo con la foto antes de aprobar.`
+    : null;
+  if (doblePesaje) {
+    if (!vitalesDudosos.includes(VITALES.peso_neto_impreso_kg)) vitalesDudosos.push(VITALES.peso_neto_impreso_kg);
+    const c = controles.find((x) => x.nombre === "Peso neto");
+    if (c) c.dudoso = true;
+    controles.push({ nombre: "Doble pesaje", ok: true, dudoso: true, mensaje: notaDoblePesaje! });
+  } else if (opciones.doblePesaje && totalKilos !== null && dudososIA.has("total_kilos_kg") && !vitalesDudosos.includes(VITALES.peso_neto_impreso_kg)) {
+    // Total kilos es vital en estas extractoras: si la IA duda de un dígito, también a «Revisar».
+    vitalesDudosos.push(VITALES.peso_neto_impreso_kg);
   }
   // Cruce de pesos (tiquete 3163): cada peso debe venir de su rótulo. Si no, el neto queda dudoso.
   const rotulos = revisarRotulos(cruda);
@@ -169,15 +187,17 @@ export function aplicarControles(cruda: LecturaCruda, opciones: { placaObligator
     cruda,
     dudosos: [...dudosos],
     // Lo que explicó la IA de sus dudas en los datos vitales, para mostrárselo a la administradora.
-    notaIA: vitalesDudosos.length > 0 ? [cruda.observaciones?.trim(), rotulos.cruce ? rotulos.nota : null].filter(Boolean).join(" ") || null : null,
+    notaIA: vitalesDudosos.length > 0 ? [cruda.observaciones?.trim(), rotulos.cruce ? rotulos.nota : null, notaDoblePesaje].filter(Boolean).join(" ") || null : null,
     notaFecha,
     notaProveedor,
+    notaDoblePesaje,
     datos: {
       numero,
       fecha_entrada: fecha!,
       peso_bruto_kg: bruto,
       tara_kg: tara,
-      neto_impreso_kg: netoImpreso,
+      // Con doble pesaje se cobra Total kilos (va a «Revisar»).
+      neto_impreso_kg: netoCobrado,
       placa,
       conductor: cruda.conductor?.trim() || null,
       proveedor,

@@ -13,7 +13,8 @@ Sinónimos de los campos:
 - Número de tiquete: "Entrada de materia prima No.", "Entrada de producto No.", "N° Tiquete", "Tiquete N°". No confundir con la cédula, la guía de transporte ni el NIT, salvo que la plantilla de la extractora indique otra cosa.
 - Peso bruto (camión con fruta, el mayor): "Peso entrada", "Peso bruto", primera fila de "Pesos (Kg)" o "Peso".
 - Tara (camión vacío; menor que el bruto, pero PUEDE SER MAYOR QUE EL NETO, es normal en motos y vehículos pequeños): "Peso salida", "Tara", segunda fila de "Pesos (Kg)" o "Peso".
-- Peso neto: "Peso neto", "Total kilos".
+- Peso neto: "Peso neto", "Total kilos" (solo si no hay un rótulo "Peso neto").
+- Total kilos: si el tiquete tiene el rótulo "TOTAL KILOS", copia su valor en "total_kilos_kg" aunque sea igual al peso neto. Si tiene los dos rótulos, "peso_neto_impreso_kg" es el valor junto a "Peso neto" y "total_kilos_kg" el de "Total kilos": no los iguales ni los corrijas (pueden ser distintos por doble pesaje). Total kilos es crítico como el peso neto.
 Pesos: nunca los ordenes ni los asignes por tamaño. Cada número va con el rótulo que está en su MISMA fila, aunque la foto venga girada o el valor quede lejos del rótulo. En "rotulo_peso_bruto", "rotulo_tara" y "rotulo_peso_neto" copia el rótulo impreso junto al que leíste cada número.
 - Placa: "Placa vehículo", "Placa", "Vehículo".
 - Conductor: "Conductor" (puede venir vacío).
