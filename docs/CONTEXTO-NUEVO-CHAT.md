@@ -1,7 +1,7 @@
 # BancoTicket — contexto para continuar en un chat nuevo de Claude Code
 
 > **Cómo usarlo:** abre el chat nuevo **en la carpeta `C:\PROYECTOS WEB\BANCOTICKET`** (así carga `CLAUDE.md` y `AGENTS.md`) y escribe: «Lee `docs/CONTEXTO-NUEVO-CHAT.md` y continuemos».
-> **Fecha de corte:** 2026-11-10 (para continuar en el chat «BancoTicket V5»). **Estado:** **en producción** desde el 21-oct (tiquetes, anticipos, reportes, consultor, facturas de venta con abonos por cliente y respaldo completo). Migraciones aplicadas: **0001 a 0044**.
+> **Fecha de corte:** 2026-12-16 (para continuar en el chat «BancoTicket V6»). **Estado:** **en producción** desde el 21-oct (tiquetes, anticipos, reportes, consultor, facturas de venta con abonos por cliente y respaldo completo). Migraciones aplicadas: **0001 a 0044**.
 > La bitácora completa de decisiones está en `docs/NOTAS.md` (lo más reciente arriba). Guía de respaldo y restauración: `docs/RESPALDO.md`.
 
 ---
@@ -51,6 +51,7 @@ Problema que resuelve: los tiquetes son físicos y se podían pagar dos veces. L
   - Tiquetes: `claude-haiku-5-5`, `messages.parse` + `zodOutputFormat`, effort `medium` (`src/lib/lectura/lector-ia.ts`).
   - Facturas: `FACTURAS_MODELO` (por defecto `claude-haiku-5-5`), PDF como documento o imagen enderezada a 2000 px (`src/lib/facturas/lector.ts`). Lee también el **porcentaje impreso** de cada impuesto y la **descripción del ítem** (el tipo NO lo lee la IA). ⚠️ La API admite **máximo 16 campos que pueden ser null** en el esquema: hoy van 15 (impuestos y porcentajes van sin null para la IA; 0 = no aparece).
   - Aprender formato de extractora (solo admin): `claude-opus-5-5` (`src/lib/lectura/aprender.ts`).
+  - **Lectura reforzada** (solo extractoras de `configuracion.lectura_reforzada`, hoy Lukeoil): si la primera lectura duda de un vital o hay posible cruce de pesos, segunda lectura con `claude-sonnet-5-5`, effort high (`leerReforzada`, `src/lib/lectura/reforzada.ts`; `consumo_ia.tipo = 'lectura_reforzada'`).
 - **sharp**, **exceljs 4.4.0** (Excel) y **fflate** (zip del respaldo).
 
 ## 5. Estructura de código (lo importante)
@@ -66,7 +67,10 @@ src/lib/saldo.ts · mensajes.ts · avisos.ts · whatsapp.ts · config.ts · foto
 src/lib/paginacion.ts + components/paginacion.tsx   10 filas por página (25/50), conserva los filtros
 src/lib/fotos-antiguas.ts             cuenta fotos con más de 6 meses (solo lectura; aviso al desarrollador)
 src/lib/camara/*                      cámara guiada y nitidez (navegador y servidor)
-src/lib/lectura/                      tipos, lector-ia (instrucción §7), controles, firma, aprender, consumo, parecidos
+src/lib/lectura/                      tipos, lector-ia (instrucción §7), controles, firma, aprender, consumo, parecidos,
+                                      reforzada (2.ª lectura), rotulos (cruce tara/neto), proveedores (nombre oficial)
+src/components/campo-proveedor.tsx    lista desplegable de proveedores oficiales al editar
+src/lib/buscar-tiquete.ts             búsqueda por N° en «Mis tiquetes» (solo los propios)
 src/lib/informes/                     consulta (paginaInforme, totalesInforme) + tiquetes-excel; movimientos + cuenta +
                                       cuenta-excel («Tiquetes y anticipos»); anticipos + anticipos-excel; backup-excel
 src/lib/facturas/                     tipos (FacturaLeida, TIPOS_FACTURA, clasificarFactura, nitDigitos), lector, validar,
@@ -128,17 +132,17 @@ node --env-file=.env.local scripts/aplicar-sql.mjs supabase/migrations/0045_nomb
 | 0031 | facturas: porcentaje impreso de cada impuesto (`iva_pct`…) y `configuracion.tarifas_permitidas_factura` (IVA 5 % fruta / 19 % comisión) |
 | 0032 | facturas: `descripcion` del ítem y `tipo` (FRUTA, COMISION, OTRO) |
 | 0033 | `configuracion.tarifas_por_tipo_factura`: fruta IVA 5 % / ReteFuente 1,5 %; comisión IVA 19 % / ReteFuente 11 %; retención en $ 0 = no aplicada |
+| 0034 | abonos de un cliente a UN emisor: `fact_abonos.emisor_nit`/`emisor_nombre`, vistas `fact_emisores` y `fact_cuentas_saldo` (cuenta por cliente + emisor, independientes) |
 | 0035 | `configuracion.extractoras_anio_incompleto` (Oleoflores): año cortado en la fecha se completa con el año actual, con nota |
+| 0036 | `tiquetes.observacion` (nota opcional de la administración), `aprobar_tiquete_con_observacion`, `poner_observacion_tiquete` |
+| 0037 | facturas: tipo TRANSPORTE (IVA 0 %, ReteFuente 1 %); tarifas en `configuracion.tarifas_por_tipo_factura_2` (la de 0033 queda de respaldo) |
+| 0038 | `configuracion.proveedores_oficiales`: el proveedor de los tiquetes nuevos se guarda con el nombre oficial (sin «SAF - »/«IND - », sin variantes de puntos) |
+| 0039 | se quitó «CONSORCIO AGROPALMA» de `proveedores_oficiales` (mala lectura) |
+| 0040 | `asignar_precio_bloque_filtro`: precio en bloque con todos los filtros de Tiquetes y precios («lo que ve es lo que se cambia») |
+| 0041 | `fact_poner_soporte_abono`: soporte de un abono vigente después de registrarlo (sin reemplazo) |
 | 0042 | `configuracion.lectura_reforzada` (Lukeoil): segunda lectura con Sonnet 5.5 si la primera duda de un vital; se apaga a pedido del usuario |
 | 0043 | Corrección de datos autorizada: 19 tiquetes de Oleoflores con proveedor «INVERSIONES AGROPALNOR» → «INVERSIONES AGROPALNORT S.A.S.» (solo esa columna, con motivo en historial) |
 | 0044 | `configuracion.extractoras_doble_pesaje` (Oleoflores): si Peso neto ≠ Total kilos se cobra Total kilos y el tiquete va a «Revisar» con aviso de doble pesaje |
-| 0041 | `fact_poner_soporte_abono`: soporte de un abono vigente después de registrarlo (sin reemplazo) |
-| 0040 | `asignar_precio_bloque_filtro`: precio en bloque con todos los filtros de Tiquetes y precios («lo que ve es lo que se cambia») |
-| 0039 | se quitó «CONSORCIO AGROPALMA» de `proveedores_oficiales` (mala lectura) |
-| 0038 | `configuracion.proveedores_oficiales`: el proveedor de los tiquetes nuevos se guarda con el nombre oficial (sin «SAF - »/«IND - », sin variantes de puntos) |
-| 0037 | facturas: tipo TRANSPORTE (IVA 0 %, ReteFuente 1 %); tarifas en `configuracion.tarifas_por_tipo_factura_2` (la de 0033 queda de respaldo) |
-| 0036 | `tiquetes.observacion` (nota opcional de la administración), `aprobar_tiquete_con_observacion`, `poner_observacion_tiquete` |
-| 0034 | abonos de un cliente a UN emisor: `fact_abonos.emisor_nit`/`emisor_nombre`, vistas `fact_emisores` y `fact_cuentas_saldo` (cuenta por cliente + emisor, independientes) |
 
 Tablas: `perfiles`, `extractoras`, `formatos_extractora`, `anticipos` (estado `pendiente|confirmado|en_disputa`, `soporte_ruta`), `tiquetes_pendientes` y `tiquetes` (kilos enteros, `neto_impreso_kg`, `requiere_revision` + `motivo_revision` «Verificar: …», `datos_leidos.nota_ia`), `formatos_no_reconocidos`, `notificaciones`, `configuracion`, `consumo_ia`, `recargas_ia` (solo agregar; solo dev), `solicitudes_clave`, `historial` (disparadores; motivo con `fijar_contexto(accion, motivo)`). Facturas: `fact_clientes` (uno por NIT, solo dígitos), `fact_facturas` (APROBADA o `anulada`, `cliente_id`, impuestos + `*_pct` impresos, `descripcion`, `tipo` FRUTA/COMISION/OTRO, `motivo_revision` = diferencias al aprobar), `fact_abonos` (al cliente; VIGENTE/ANULADO, soporte), `fact_auditoria` (`datos` = copia al eliminar). Vistas `saldos`, `extracto`, `consumo_ia_totales`, `tiquetes_reporte`, `anticipos_reporte`, `fact_facturas_estado`, `fact_totales`, `fact_clientes_saldo` (deuda = Σ total a pagar aprobadas − Σ abonos vigentes; `facturas_vencidas`). Funciones de totales `reporte_tiquetes_totales`, `reporte_anticipos_totales`. Configuración relevante: `tarifas_por_tipo_factura` (0033, la que usa la app), `meses_conservacion_fotos` (6), `dias_aviso_respaldo` (15), `compradores_ocultos_consultor`. Buckets privados `tiquetes` (`<comprador>/…`, `<comprador>/anticipos/…`, `formatos/…`) y `facturas` (`<año>/…`, `abonos/<año>/…`).
 
@@ -154,19 +158,26 @@ Tablas: `perfiles`, `extractoras`, `formatos_extractora`, `anticipos` (estado `p
 8. **Antes de la IA (sin IA):** cámara guiada y revisión de nitidez; se envía la foto original, sin girar.
 9. **Leer no registra:** el tiquete se registra solo al tocar «Coincide, enviar» (un paso, todo o nada). Si se guardó, sale la ventana **«Tiquete registrado correctamente»**; si falla, el error indica revisar «Mis tiquetes → Pendientes» antes de repetir.
 
-**Retomado a pedido del usuario (2026-12-11):** segunda lectura con un modelo más fuerte, solo para Lukeoil y solo con duda en un vital (migración 0042).
+10. **Instrucción de pesos (2026-12-12, tiquete Palmali 3163):** la tara es menor que el bruto pero **puede ser mayor que el neto**; nunca asignar pesos por tamaño. La IA devuelve el **rótulo** junto al que leyó cada peso (`rotulo_peso_bruto/tara/peso_neto`); si el neto no viene de un rótulo de neto/total kilos → peso neto vital dudoso con nota «Posible cruce de pesos» (`src/lib/lectura/rotulos.ts`).
+11. **Doble pesaje (2026-12-16, `configuracion.extractoras_doble_pesaje`, hoy Oleoflores):** la IA lee `total_kilos_kg` aparte; si Total kilos ≠ Peso neto se cobra **Total kilos** y el tiquete va **siempre a «Revisar»** (nunca automático) con chip «Tiquete de DOBLE PESAJE» y explicación en `nota_ia`.
+12. **Proveedor** (`src/lib/lectura/proveedores.ts`, lista `configuracion.proveedores_oficiales`: GL PALMA ASOCIADOS, INVERSIONES AGROPALNORT, OLEUM FOODS, PALMALI ASOCIADOS, SOCIEDAD AGROVASPALMA, todos «S.A.S.»): se guarda el nombre oficial quitando «SAF - »/«IND - » y variantes de S.A.S.; **nombre cortado** (faltan ≤ 3 letras, un solo oficial posible, Oleoflores) → oficial sin aviso; **terminación mal impresa** (una palabra de ≤ 3 letras, ej. «GAP» de Lukeoil) → oficial pero proveedor a «Revisar» con nota. El proveedor **no es vital**.
+13. **Nitidez (sin IA):** normaliza el contraste antes de medir (papel térmico desteñido, Lukeoil); umbrales sin cambio. Revisión de texto con regla estricta o suave.
+14. **Año cortado** (Oleoflores, `extractoras_anio_incompleto`): se completa con el año actual y se avisa.
+
+**Lectura reforzada (2026-12-11, migración 0042):** solo Lukeoil, solo con duda en un vital o posible cruce de pesos. Al 16-dic: 37 lecturas reforzadas. Se apaga en `configuracion.lectura_reforzada` solo si el usuario lo pide.
 
 **Probado y descartado (no repetir sin que el usuario lo pida):** resolución mínima; rechazar por bruto/tara dudosos; límite de campos dudosos; lista de proveedores; recorte + efecto escaneo; **girar la foto** (por reglas, sensor o IA); segunda lectura con IA; varias fotos; pantalla propia de «base no disponible» (se dejó para después: caso raro).
 
 ## 8. Flujos
 
-**Comprador:** «Subir» → cámara o galería → lectura → datos (dudosos resaltados) → «Coincide, enviar» → ventana de confirmación. «Mis tiquetes» (10 por página) con tarjetas **Peso neto × Precio por tonelada = Valor** (`ValorTiquete`). «Anticipos» para confirmar o disputar (ve el soporte y si la administración corrigió tras su disputa). «Extracto».
+**Comprador:** «Subir» → cámara o galería → lectura → datos (dudosos resaltados) → «Coincide, enviar» → ventana de confirmación. «Mis tiquetes» (10 por página; buscador por N°: solo los propios, si es de otro dice «consulte con la administradora») con tarjetas **Peso neto × Precio por tonelada = Valor** (`ValorTiquete`). «Anticipos» para confirmar o disputar (ve el soporte y si la administración corrigió tras su disputa). «Extracto».
 
 **Administradora:**
 - **Panel (Saldos):** indicadores (pendientes, para verificar, sin precio, anticipos en disputa, formatos no reconocidos, anticipos sin confirmar) y totales. (El consumo de IA ya no lo ve: es solo del desarrollador.)
 - **Pendientes:** foto + datos; aprobar / rechazar / corregir; «Enviar foto por WhatsApp» debajo de la foto.
-- **Tiquetes y precios** (10 por página): filtros, **precio en bloque** (aplica a TODO el filtro; el aviso dice cuántos) o individual («Cambiar precio» con motivo), editar, anular; tarjetas con `ValorTiquete`, botón azul **«Ver foto»** y «Enviar foto por WhatsApp». El precio por tonelada se escribe con `CampoPrecio` (miles, letras, por kilo, aviso si parece precio por kilo o un cero de más).
-- **Reportes** (selector de 3 botones; todos paginados de a 10, totales de TODO el filtro y Excel con todo lo filtrado; **todo reporte nuevo debe tener Excel**): «Tiquetes» (filtros, editar/eliminar con Sí/No, foto, WhatsApp), «Tiquetes y anticipos» (saldo acumulado por fecha de registro; cada página arranca con «Saldo que viene de la página anterior») y **«Anticipos»** (fecha, comprador, estado; totales por estado; soporte).
+- **Pendientes** también permite escribir una **observación** al aprobar (`tiquetes.observacion`, visible para el comprador).
+- **Tiquetes y precios** (10 por página): filtros (fechas, extractora, comprador, **proveedor**, **N° de tiquete**, «Solo sin precio» **desmarcado por defecto** desde 2026-12-16), **precio en bloque «lo que ve es lo que se cambia»** (aplica a todos los tiquetes del filtro; si alguno ya tiene precio, aviso rojo y el Sí/No dice cuántos) o individual («Cambiar precio» con motivo), editar, anular; tarjetas con `ValorTiquete`, botón azul **«Ver foto»** y «Enviar foto por WhatsApp». El precio por tonelada se escribe con `CampoPrecio` (miles, letras, por kilo, aviso si parece precio por kilo o un cero de más).
+- **Reportes** (encabezados de la tabla de Tiquetes ordenables; selector de 3 botones; todos paginados de a 10, totales de TODO el filtro y Excel con todo lo filtrado; **todo reporte nuevo debe tener Excel**): «Tiquetes» (filtros, editar/eliminar con Sí/No, foto, WhatsApp), «Tiquetes y anticipos» (saldo acumulado por fecha de registro; cada página arranca con «Saldo que viene de la página anterior») y **«Anticipos»** (fecha, comprador, estado; totales por estado; soporte).
 - **Anticipos:** registrar con **monto didáctico** (puntos de miles, verde/rojo, en letras, botón ±), soporte (foto) opcional y **aviso Sí/No**; «Subir soporte» en pendientes; «Recordarle por WhatsApp». **En disputa:** «Corregir y volver a enviar» (vuelve a pendiente) o «Eliminar este anticipo» (motivo + «¿Está seguro?»).
 - **Compradores:** crear (rol Comprador, Administrador o **Consultor**) / editar; cuenta con estado y extracto.
 - **Extractoras** («Enseñar un tiquete»), **Formatos no reconocidos**, **Historial** (paginado, hasta el primer cambio).
@@ -175,6 +186,8 @@ Tablas: `perfiles`, `extractoras`, `formatos_extractora`, `anticipos` (estado `p
   - **Ajustes al leer** (`ajustarLectura`, sin IA, con aviso): NIT de 9 dígitos sin guion → se completa con el dígito de verificación; formato «Solución Gratuita DIAN» (sin «Total a pagar»: el total impreso es antes de retenciones) → total a pagar = total − retenciones.
   - **Comprobación** (`src/lib/facturas/comprobacion.ts`, sin IA): kilos × precio = subtotal; cada impuesto con el **% impreso** (o, si no se leyó, el que coincida) validado contra las **tarifas del tipo**: **Compra de fruta IVA 5 %, ReteFuente 1,5 %; Comisión IVA 19 %, ReteFuente 11 %; ReteIVA 15 % del IVA**; una retención en $ 0 = «no se aplicó» (hay empresas que no la practican); total = subtotal + IVA − retenciones (± $ 1).
   - **Estados:** solo **Aprobada** o **Anulada** (con motivo, en cualquier momento; deja de sumar). Anulada → **Eliminar** (borra registro y archivo; copia en auditoría) para subirla de nuevo.
+  - **Soporte de un abono** se puede subir después de registrarlo (sin reemplazo; 0041).
+  - **Tipos de factura:** Compra de fruta, Comisión, **Transporte (IVA 0 %, ReteFuente 1 %; 0037)**, Otro.
   - **Abonos de un CLIENTE a un EMISOR** (no a la factura; cada cliente + emisor es una cuenta independiente, vista `fact_cuentas_saldo`): «Registrar abono» → cliente y emisor (dos listas libres), monto, forma (Transferencia, Consignación, Cheque, Efectivo, Otro), N° de referencia, quién abona, fecha, observación, soporte opcional (foto/PDF) → Sí/No con la deuda antes y después. Abono mal hecho: anular con motivo → eliminar.
   - **Pestaña Facturas:** «Lo que me deben los clientes» (tarjeta por cliente: Le debe / Saldo a favor, vencidas sin cubrir, % abonado, Ver cuenta, Abonar), buscador (N°/CUFE, estado, **tipo**, cliente, emisor, fechas), totales por tipo, panel por emisor, tarjetas de factura (fondo azul, tipo, **descripción**, Ver detalle / Cuenta del cliente), totales por mes y Excel (impuestos, tarifas, tipo, descripción). **Cuenta del cliente:** facturas y abonos con saldo acumulado + Excel.
 
@@ -198,13 +211,17 @@ Tablas: `perfiles`, `extractoras`, `formatos_extractora`, `anticipos` (estado `p
 - Nada se borra solo en producción (fotos incluidas); cualquier limpieza es manual y con el usuario.
 - La administradora no ve el consumo de IA; solo el desarrollador.
 - Respaldo completo solo para el desarrollador, aviso cada 15 días.
+- Precio en bloque: «lo que ve es lo que se cambia»; «Solo sin precio» desmarcado por defecto, con aviso rojo si hay tiquetes con precio.
+- Doble pesaje y posibles cruces de pesos: **siempre a «Revisar»**, nunca automático.
+- Correcciones de registros en producción solo con autorización expresa del usuario, por migración con `fijar_contexto` (motivo en historial), conteo exacto que aborta si no cuadra, prueba en transacción deshecha y huella antes/después.
+- Si el usuario dice «es solo una pregunta»: responder sin ejecutar acciones.
 
-## 10. Estado (2026-11-10)
+## 10. Estado (2026-12-16)
 
-- 15 usuarios: administradora, desarrollador, 1 consultor y 12 compradores. **385 tiquetes aprobados**, 19 pendientes, 55 anticipos, 470 archivos guardados.
-- Facturas: **5** (FEPA 12, GLFE 10, FEIA 673 comisión, GLFE 13, FEPA 13: 4 Compra de fruta y 1 Comisión), **1 cliente** (SOLUCIONES AGROPECUARIAS Y FINANCIERAS S.A.S., NIT 901.253.217-5), **0 abonos** todavía. Las 5 dan «Todo coincide».
-- IA: gastado ≈ US$ 1,49 de US$ 10 cargados; ≈ US$ 0,0018 por tiquete y ≈ US$ 0,0005 por factura.
-- Respaldo completo hecho el 4-nov (antes de pasar a Supabase Pro). Cuadre del 2026-10-30: saldo de la app = cálculo desde cero = extracto = reporte.
+- 16 usuarios: administradora, desarrollador, 1 consultor y 13 compradores. **1.786 tiquetes aprobados** (0 sin precio), 1 pendiente, 157 anticipos.
+- Facturas: **44**, **6 clientes**, **24 abonos**.
+- IA: gastado ≈ US$ 5,98 de US$ 10 cargados (37 lecturas reforzadas con Sonnet). Revisar saldo en Claude Console y registrar recargas en la app.
+- Proveedores corregidos a mano por el usuario; 19 de Oleoflores corregidos con la migración 0043 (autorizada). Quedan 2 sueltos de Palnorte: «PALMALI ASOCIADOS SAS» (13-nov) y «AGROINVERSIONES ALVA SAS» (29-nov, parece otro proveedor fuera de la lista oficial).
 
 ### Extractoras aprendidas
 
@@ -212,9 +229,10 @@ Tablas: `perfiles`, `extractoras`, `formatos_extractora`, `anticipos` (estado `p
 |---|---|---|
 | Babú Palm | 901249632 | número en rojo «N° Tiquete» |
 | Palnorte | 900486803-8 | «ENTRADA DE MATERIA PRIMA No.», coma de miles |
-| Oleoflores | 8901021101 | número = GUÍA TRANSPORTE VEHICULO; fecha «19-noviembre-20» con el año cortado → se completa (0035) |
+| Oleoflores | 8901021101 | número = GUÍA TRANSPORTE VEHICULO; fecha «19-noviembre-20» con el año cortado → se completa (0035); proveedor cortado («…AGROPALNOR»); **doble pesaje** (0044) |
 | Agrovaspalma | 901.666.764-5 | el usuario la llama NodoLa4 |
-| Lukeoil | (sin NIT) | papel térmico, suele venir girado |
+| Lukeoil | (sin NIT) | papel térmico desteñido, suele venir girado; lectura reforzada (0042); imprime mal la S («GAP») |
+| Palmali | — | «Entrada de Producto No.», muchas fotos de galería giradas; caso del cruce tara/neto (3163) |
 
 ## 11. Variables de entorno
 
@@ -236,9 +254,13 @@ Local: `.env.local` tiene todo **menos `ANTHROPIC_API_KEY`** → la lectura con 
 
 ## 13. Pendientes
 
-Aquí se anota solo lo que vaya saliendo (desde el 2026-11-03). Todo lo pedido hasta el 2026-11-10 está **hecho y desplegado**.
+Todo lo pedido hasta el 2026-12-16 está **hecho y desplegado**. Seguimiento (solo lectura, cuando el usuario lo pida o llegue la fecha):
 
-- Probar en uso real: el primer **abono** a un cliente con soporte, y una factura de **comisión con ReteFuente del 11 %**.
-- Si cambian las tarifas por ley: ajustar `configuracion.tarifas_por_tipo_factura` (fila nueva o con permiso del usuario).
+- **~25-dic-2026:** comparar los pendientes de Lukeoil en «Revisar» con la línea base (54 de 56 antes de la lectura reforzada) y el costo de las lecturas reforzadas; el usuario decide si la mantiene.
+- **Próximos días:** contar cuántos tiquetes nuevos quedan en «Revisar» por «Posible cruce de pesos» (rótulos) y si alguno es falsa alarma.
+- **Primer tiquete de Oleoflores con doble pesaje:** confirmar que llega con el chip y Total kilos como neto (no se pudo probar sin la clave de IA).
+- Tiquetes viejos de Oleoflores con posible doble pesaje cobrado con el Peso neto: solo se ven en la foto; revisar aparte si el usuario lo pide.
+- Tiquetes 40757 y 40095 de Lukeoil (rechazados por «foto borrosa» antes del cambio de nitidez): resubir.
+- Si cambian las tarifas por ley: ajustar `configuracion.tarifas_por_tipo_factura_2` (fila nueva o con permiso del usuario).
 - ~22-abr-2027: primer aviso de fotos con más de 6 meses → limpieza manual con el usuario.
 - Seguir el respaldo completo cada 15 días.
