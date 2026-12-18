@@ -1,12 +1,12 @@
 import { supabaseServidor } from "@/lib/supabase/servidor";
 import { fecha, ZONA } from "@/lib/fechas";
-import { formatoPesos } from "@/lib/numeros";
+import { formatoDetalleExtracto, formatoPesos } from "@/lib/numeros";
 import { Vacio } from "@/components/ui";
 import { textoSaldo, type Vista } from "@/lib/saldo";
 
 const diaColombia = new Intl.DateTimeFormat("en-CA", { timeZone: ZONA });
 
-type Movimiento ={ fecha: string; tipo: string; referencia_id: string; detalle: string; credito: number; debito: number };
+export type Movimiento = { fecha: string; tipo: string; referencia_id: string; detalle: string; credito: number; debito: number };
 
 /** «Saldo a mi favor $ X» / «Le debo $ X» (administración) o «Debo $ X» / «Me deben $ X» (comprador). */
 function Saldo({ valor, vista }: { valor: number; vista: Vista }) {
@@ -25,7 +25,11 @@ export async function Extracto({ compradorId, desde, hasta, vista }: { comprador
     return acc;
   }, []);
   const filas = todas.filter((m) => (!desde || m.dia >= desde) && (!hasta || m.dia <= hasta)).reverse();
+  return <MovimientosExtracto filas={filas} vista={vista} />;
+}
 
+/** Dibuja los movimientos (más recientes primero) con el saldo que queda después de cada uno. */
+export function MovimientosExtracto({ filas, vista }: { filas: (Movimiento & { saldo: number })[]; vista: Vista }) {
   if (filas.length === 0) return <Vacio>Todavía no hay movimientos con valor.</Vacio>;
 
   return (
@@ -40,7 +44,7 @@ export async function Extracto({ compradorId, desde, hasta, vista }: { comprador
                 {Number(m.credito) > 0 ? `+${formatoPesos(m.credito)}` : `−${formatoPesos(m.debito)}`}
               </span>
             </div>
-            <p className="text-sm">{m.detalle}</p>
+            <p className="text-sm">{formatoDetalleExtracto(m.detalle)}</p>
             <p className="text-right text-xs font-semibold text-suave">Queda: <Saldo valor={m.saldo} vista={vista} /></p>
           </li>
         ))}
@@ -49,15 +53,15 @@ export async function Extracto({ compradorId, desde, hasta, vista }: { comprador
       <div className="tarjeta hidden overflow-x-auto p-0 md:block">
         <table className="w-full text-sm">
           <thead className="bg-primario-suave text-left text-profundo">
-            <tr><th className="p-3">Fecha</th><th className="p-3">Detalle</th><th className="p-3 text-right">Suma (anticipos)</th><th className="p-3 text-right">Resta (fruta y saldos a favor)</th><th className="p-3 text-right">Queda</th></tr>
+            <tr><th className="p-3">Fecha</th><th className="p-3">Detalle</th><th className="p-3 text-right" title="Anticipos">Suma</th><th className="p-3 text-right" title="Fruta entregada y saldos a favor del comprador">Resta</th><th className="p-3 text-right">Queda</th></tr>
           </thead>
           <tbody>
             {filas.map((m) => (
               <tr key={m.tipo + m.referencia_id} className="border-t border-borde/60">
                 <td className="p-3 whitespace-nowrap">{fecha(m.fecha)}</td>
-                <td className="p-3">{m.detalle}</td>
-                <td className="p-3 text-right text-ok">{Number(m.credito) > 0 ? formatoPesos(m.credito) : ""}</td>
-                <td className="p-3 text-right text-error">{Number(m.debito) > 0 ? formatoPesos(m.debito) : ""}</td>
+                <td className="p-3">{formatoDetalleExtracto(m.detalle)}</td>
+                <td className="p-3 text-right whitespace-nowrap text-ok">{Number(m.credito) > 0 ? formatoPesos(m.credito) : ""}</td>
+                <td className="p-3 text-right whitespace-nowrap text-error">{Number(m.debito) > 0 ? formatoPesos(m.debito) : ""}</td>
                 <td className="p-3 text-right font-semibold whitespace-nowrap"><Saldo valor={m.saldo} vista={vista} /></td>
               </tr>
             ))}

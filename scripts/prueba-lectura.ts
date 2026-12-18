@@ -1,5 +1,5 @@
 // Prueba rápida de normalización con los formatos reales del documento: npx tsx scripts/prueba-lectura.ts
-import { kilosDesdeTexto, montoDesdeTexto } from "../src/lib/numeros";
+import { formatoDetalleExtracto, kilosDesdeTexto, montoDesdeTexto } from "../src/lib/numeros";
 import { antiguedad, interpretarFechaTiquete, leerFechaTiquete } from "../src/lib/fechas";
 import { aplicarControles } from "../src/lib/lectura/controles";
 import { LecturaCruda } from "../src/lib/lectura/tipos";
@@ -349,5 +349,7 @@ igual("Total kilos dudoso en Oleoflores: a Revisar", dudaTotal.ok && dudaTotal.d
 // falló toda lectura). Contar aquí evita volver a desplegar un esquema que la API no acepta.
 const opcionales = Object.values(LecturaCruda.shape).filter((c) => c.safeParse(null).success).length;
 igual("esquema de lectura: como máximo 16 campos opcionales (límite de la API)", opcionales <= 16, true);
+igual("extracto: detalle de tiquete con formato", formatoDetalleExtracto("Palmali N° 3379 — 0.75000000000000000000 t × $595000.00").replace(/\s/g, " "), "Palmali N° 3379 — 0,750 t × $ 595.000");
+igual("extracto: detalle sin esa forma queda igual", formatoDetalleExtracto("Saldo a favor del comprador"), "Saldo a favor del comprador");
 console.log(fallos ? `\n${fallos} prueba(s) fallaron` : "\nTodas las pruebas pasaron");
 process.exit(fallos ? 1 : 0);

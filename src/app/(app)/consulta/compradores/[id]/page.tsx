@@ -20,21 +20,22 @@ export default async function CuentaConsulta({ params, searchParams }: PageProps
   return (
     <>
       <h1 className="titulo">{perfil.nombre}</h1>
-      <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
+      {/* Saldo y accesos arriba; el extracto debajo, a todo el ancho (en laptop no se corta). */}
+      <div className="grid gap-4 lg:grid-cols-2">
+        <TarjetaSaldo fila={saldo as FilaSaldo | null} vista="admin" />
         <div className="space-y-3">
-          <TarjetaSaldo fila={saldo as FilaSaldo | null} vista="admin" />
           <Link href={`/consulta/reportes?tipo=cuenta&comprador=${id}`} className="boton-secundario w-full">Tiquetes y anticipos</Link>
           <Link href={`/consulta/reportes?comprador=${id}`} className="boton-secundario w-full">Reporte de tiquetes</Link>
           <Link href={`/consulta/anticipos?comprador=${id}`} className="boton-secundario w-full">Anticipos y soportes</Link>
         </div>
-        <div className="space-y-3">
-          <form className="tarjeta flex flex-wrap items-end gap-2" method="get">
-            <label><span className="etiqueta">Desde</span><input type="date" name="desde" className="campo" defaultValue={d ?? ""} /></label>
-            <label><span className="etiqueta">Hasta</span><input type="date" name="hasta" className="campo" defaultValue={h ?? ""} /></label>
-            <button className="boton-primario">Filtrar extracto</button>
-          </form>
-          <Extracto compradorId={id} desde={d} hasta={h} vista="admin" />
-        </div>
+      </div>
+      <div className="mt-4 space-y-3">
+        <form className="tarjeta flex flex-wrap items-end gap-2" method="get">
+          <label><span className="etiqueta">Desde</span><input type="date" name="desde" className="campo" defaultValue={d ?? ""} /></label>
+          <label><span className="etiqueta">Hasta</span><input type="date" name="hasta" className="campo" defaultValue={h ?? ""} /></label>
+          <button className="boton-primario">Filtrar extracto</button>
+        </form>
+        <Extracto compradorId={id} desde={d} hasta={h} vista="admin" />
       </div>
     </>
   );

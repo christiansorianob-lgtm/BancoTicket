@@ -34,9 +34,10 @@ export default async function CuentaComprador({ params, searchParams }: PageProp
         <BotonWhatsApp celular={perfil.celular} texto="Escribir por WhatsApp"
           mensaje={mensajeSaldo(perfil.nombre, Number(s?.saldo ?? 0))} />
       </div>
-      <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
+      {/* Saldo y accesos arriba; el extracto debajo, a todo el ancho (en laptop no se corta). */}
+      <div className="grid gap-4 lg:grid-cols-2">
+        <TarjetaSaldo fila={s} vista="admin" />
         <div className="space-y-3">
-          <TarjetaSaldo fila={s} vista="admin" />
           <div className="grid grid-cols-2 gap-3">
             <Link href="/admin/pendientes" className="tarjeta text-center"><p className="text-2xl font-black text-alerta">{pendientes ?? 0}</p><p className="text-xs text-suave">Pendientes</p></Link>
             <Link href={`/admin/tiquetes?comprador=${id}&sin_precio=1`} className="tarjeta text-center"><p className="text-2xl font-black text-primario">{sinPrecio ?? 0}</p><p className="text-xs text-suave">Sin precio</p></Link>
@@ -44,14 +45,14 @@ export default async function CuentaComprador({ params, searchParams }: PageProp
           <Link href={`/admin/tiquetes?comprador=${id}`} className="boton-secundario w-full">Ver tiquetes</Link>
           <Link href={`/admin/anticipos?comprador=${id}`} className="boton-secundario w-full">Anticipos</Link>
         </div>
-        <div className="space-y-3">
-          <form className="tarjeta flex flex-wrap items-end gap-2" method="get">
-            <label><span className="etiqueta">Desde</span><input type="date" name="desde" className="campo" defaultValue={typeof desde === "string" ? desde : ""} /></label>
-            <label><span className="etiqueta">Hasta</span><input type="date" name="hasta" className="campo" defaultValue={typeof hasta === "string" ? hasta : ""} /></label>
-            <button className="boton-primario">Filtrar extracto</button>
-          </form>
-          <Extracto compradorId={id} desde={typeof desde === "string" ? desde : undefined} hasta={typeof hasta === "string" ? hasta : undefined} vista="admin" />
-        </div>
+      </div>
+      <div className="mt-4 space-y-3">
+        <form className="tarjeta flex flex-wrap items-end gap-2" method="get">
+          <label><span className="etiqueta">Desde</span><input type="date" name="desde" className="campo" defaultValue={typeof desde === "string" ? desde : ""} /></label>
+          <label><span className="etiqueta">Hasta</span><input type="date" name="hasta" className="campo" defaultValue={typeof hasta === "string" ? hasta : ""} /></label>
+          <button className="boton-primario">Filtrar extracto</button>
+        </form>
+        <Extracto compradorId={id} desde={typeof desde === "string" ? desde : undefined} hasta={typeof hasta === "string" ? hasta : undefined} vista="admin" />
       </div>
     </>
   );

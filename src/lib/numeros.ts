@@ -31,6 +31,15 @@ export function formatoToneladas(t: number | string | null | undefined): string 
   return `${Number(t).toLocaleString("es-CO", { minimumFractionDigits: 3, maximumFractionDigits: 3 })} t`;
 }
 
+/**
+ * Detalle de un tiquete en el extracto: la vista lo arma con los números crudos
+ * («Palmali N° 3379 — 0.75000000000000000000 t × $595000.00»). Solo se le da formato
+ * en pantalla («— 0,750 t × $ 595.000»); si el texto no tiene esa forma, queda igual.
+ */
+export function formatoDetalleExtracto(detalle: string): string {
+  return detalle.replace(/— (\d+(?:\.\d+)?) t × \$(\d+(?:\.\d+)?)$/, (_, t: string, precio: string) => `— ${formatoToneladas(t)} × ${formatoPesos(precio)}`);
+}
+
 export function formatoPesos(v: number | string | null | undefined): string {
   if (v === null || v === undefined || v === "") return "—";
   return Number(v).toLocaleString("es-CO", { style: "currency", currency: "COP", maximumFractionDigits: 0 });
